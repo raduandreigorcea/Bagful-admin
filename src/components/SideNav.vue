@@ -232,34 +232,11 @@ const groups: NavGroup[] = [
   color: var(--text-primary);
 }
 
-/* The active rule is a left bar rather than a filled pill: at this row height a
-   filled block reads as a button and the sidebar starts looking like a toolbar.
-
-   The rail is a tinted surface now rather than white, so --color-primary-bg --
-   a pale green barely a shade off the chrome behind it -- no longer says which
-   row is live on its own. The bar does, which means the bar has to be drawn
-   properly.
-
-   Its own element rather than `box-shadow: inset`. An inset shadow follows the
-   row's border-radius, so on a 10px-rounded row it curved away at both ends and
-   rendered as a crescent rather than a bar. This is a straight 20px bar centred
-   on the row, rounded only on the edge that is not against the rail. */
+/* The live row: wash, weight and a green glyph. */
 .nav__item--on {
   background: var(--admin-accent-wash);
   color: var(--color-primary-text);
   font-weight: var(--weight-semibold);
-}
-
-.nav__item--on::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 3px;
-  height: 20px;
-  transform: translateY(-50%);
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-  background: var(--color-primary);
 }
 
 /* The glyph carries the brand green only where a section is live or under the
@@ -267,7 +244,7 @@ const groups: NavGroup[] = [
 .nav__glyph {
   width: 18px;
   flex: none;
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   transition: color var(--transition-fast) var(--ease-standard);
 }
 
@@ -276,7 +253,7 @@ const groups: NavGroup[] = [
 }
 
 .nav__item--on .nav__glyph {
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 
 .nav__label {
@@ -289,8 +266,7 @@ const groups: NavGroup[] = [
   margin-top: auto;
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  border: var(--border-width-thin) solid var(--border-main);
-  background: var(--bg-main);
+  border: var(--border-width-thin) solid transparent;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -303,10 +279,8 @@ const groups: NavGroup[] = [
 }
 
 .nav__target-label {
-  color: var(--text-disabled);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caption);
-  font-weight: var(--weight-bold);
+  color: var(--admin-text-faint);
+  font-weight: var(--weight-medium);
 }
 
 .nav__target-name {

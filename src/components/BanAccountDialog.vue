@@ -176,7 +176,7 @@ async function run() {
   border: 0;
   font: inherit;
   font-size: var(--text-xs);
-  color: var(--color-primary);
+  color: var(--admin-link);
   cursor: pointer;
 }
 

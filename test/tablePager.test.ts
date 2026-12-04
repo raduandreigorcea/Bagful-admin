@@ -26,14 +26,14 @@ describe('TablePager count', () => {
 
   it('does not claim a page number it cannot know', () => {
     const wrapper = pager({ total: 0, loading: true })
-    expect(wrapper.text()).toContain('Page — / —')
+    expect(wrapper.text()).toContain('Page … / …')
     expect(wrapper.text()).not.toMatch(/Page 1 \/ 1/)
   })
 
   it('reports an empty result once it IS a result', () => {
     const wrapper = pager({ total: 0, loading: false })
     expect(wrapper.text()).toContain('No rows')
-    expect(wrapper.text()).not.toContain('Page — / —')
+    expect(wrapper.text()).not.toContain('Page … / …')
   })
 
   it('keeps the real range on screen during a refetch', () => {
@@ -112,6 +112,6 @@ describe('TablePager page strip', () => {
   it('withholds the numbers until there is a total to number', () => {
     const wrapper = pager({ total: 0, loading: true })
     expect(wrapper.find('.pager__pages').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Page — / —')
+    expect(wrapper.text()).toContain('Page … / …')
   })
 })

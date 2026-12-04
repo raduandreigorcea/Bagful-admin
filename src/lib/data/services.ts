@@ -1,6 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { getAppSupabase } from '../supabase'
-import { fetchUsers } from './users'
 
 // Sentry, OneSignal, Clerk and PostHog, read through Bagful's admin-services
 // edge function.
@@ -72,6 +71,9 @@ export interface PushNotification {
   errored: number
   remaining: number
   canceled: boolean
+  /** Who caused it and who it was aimed at; absent on one sent without them. */
+  from?: string
+  to?: string[]
 }
 
 export interface ClerkUser {
@@ -198,37 +200,17 @@ export function fetchVersions(userIds: string[], signal: AbortSignal): Promise<{
   return ask({ service: 'posthog', view: 'versions', userIds }, signal)
 }
 
-/** Every account on this database, 200 to a page: the RPC will not give more at once. */
-async function allAccountIds(signal: AbortSignal): Promise<Set<string>> {
-  const ids = new Set<string>()
-  for (let offset = 0; ; offset += 200) {
-    const { rows } = await fetchUsers({ limit: 200, offset }, signal)
-    for (const row of rows) ids.add(row.user_id)
-    if (rows.length < 200) return ids
-  }
-}
-
 /**
- * How many accounts on this database last reported each app version to PostHog,
- * most common first. PostHog knows ids with no account here (deleted people,
- * bots), so its list is intersected with the profiles the database holds. An
- * account PostHog never heard from in 30 days counts under a null version, so
- * the slices add up to the number of accounts.
+ * How many people PostHog saw in 30 days, by the app version they last
+ * reported, most common first. Counted by PostHog, so it costs one request at
+ * any number of accounts. A function deployed before that still answers one row
+ * per person, which is counted here.
  */
-export async function fetchVersionSpread(signal: AbortSignal): Promise<{ version: string | null; people: number }[]> {
-  const [people, accounts] = await Promise.all([
-    ask<{ userId: string; version: string }[]>({ service: 'posthog', view: 'version-spread' }, signal),
-    allAccountIds(signal),
-  ])
-  const counts = new Map<string | null, number>()
-  let seen = 0
-  for (const { userId, version } of people) {
-    if (!accounts.has(userId)) continue
-    seen++
-    counts.set(version, (counts.get(version) ?? 0) + 1)
-  }
-  if (accounts.size > seen) counts.set(null, accounts.size - seen)
-  return [...counts].map(([version, n]) => ({ version, people: n })).sort((a, b) => b.people - a.people)
+export async function fetchVersionSpread(signal: AbortSignal): Promise<{ version: string; people: number }[]> {
+  const rows = await ask<{ version: string; people?: number }[]>({ service: 'posthog', view: 'version-spread' }, signal)
+  const counts = new Map<string, number>()
+  for (const { version, people } of rows) counts.set(version, (counts.get(version) ?? 0) + (people ?? 1))
+  return [...counts].map(([version, people]) => ({ version, people })).sort((a, b) => b.people - a.people)
 }
 
 export function cachedSubscriber(userId: string): PushSubscriber | undefined {
@@ -248,8 +230,8 @@ export async function fetchPushSubscribers(userIds: string[], signal: AbortSigna
   return answers
 }
 
-export function fetchPushNotifications(signal: AbortSignal): Promise<PushNotification[]> {
-  return ask({ service: 'onesignal', view: 'notifications' }, signal)
+export function fetchPushNotifications(signal: AbortSignal, offset = 0): Promise<PushNotification[]> {
+  return ask({ service: 'onesignal', view: 'notifications', ...(offset ? { offset } : {}) }, signal)
 }
 
 /** How many times an event happened in the last `days` days of an activity answer, all breakdowns summed. */
@@ -483,18 +465,4 @@ export function setSentryIssueStatus(issueId: string, action: IssueAction, signa
 /** A test notification to one account; with no id, to the signed-in admin. */
 export function sendTestPush(userId: string | undefined, signal: AbortSignal): Promise<{ sent: boolean }> {
   return ask({ service: 'onesignal', action: 'test_push', ...(userId ? { userId } : {}) }, signal)
-}
-
-export interface PostHogRecording {
-  id: string
-  startedAt: string | null
-  seconds: number
-  clicks: number
-  startPath: string | null
-  /** The recording in PostHog's own player. */
-  url: string
-}
-
-export function fetchPostHogRecordings(signal: AbortSignal): Promise<PostHogRecording[]> {
-  return ask({ service: 'posthog', view: 'recordings' }, signal)
 }

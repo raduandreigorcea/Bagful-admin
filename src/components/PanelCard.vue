@@ -7,7 +7,9 @@
 // chart and a definition list want different padding and a container that tries
 // to serve all three ends up fighting each of them.
 
+import { provide, shallowRef } from 'vue'
 import AppSpinner from './AppSpinner.vue'
+import { panelFootKey } from '../lib/panelFoot'
 
 defineProps({
   title: { type: String, default: '' },
@@ -21,6 +23,11 @@ defineProps({
   /** Lets the panel stretch to its grid row rather than hug its content. */
   fill: { type: Boolean, default: false },
 })
+
+// A table's own control (Export CSV) moves down into the footer when there is
+// one, instead of taking a strip to itself above the pager.
+const footExtra = shallowRef<HTMLElement | null>(null)
+provide(panelFootKey, footExtra)
 </script>
 
 <template>
@@ -41,7 +48,8 @@ defineProps({
       <slot />
     </div>
     <footer v-if="$slots.footer" class="panel__foot">
-      <slot name="footer" />
+      <div class="panel__foot-main"><slot name="footer" /></div>
+      <div ref="footExtra" class="panel__foot-extra"></div>
     </footer>
   </section>
 </template>
@@ -69,22 +77,13 @@ defineProps({
   height: 100%;
 }
 
-/* The head is a shade off the body rather than level with it.
-   A border alone was doing the whole job of saying where the title stopped and
-   the content started, and --border-light is nearly invisible on white -- so at
-   a glance a panel was one undifferentiated white rectangle with some bold text
-   at the top of it. The tint is the same --bg-surface-alt the table headers
-   already use, which is the point: a panel's head and a table's head are the
-   same kind of thing and now look it. */
 .panel__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface-alt);
-  border-bottom: var(--border-width-thin) solid var(--border-main);
-  border-radius: calc(var(--radius-lg) - var(--border-width-thin)) calc(var(--radius-lg) - var(--border-width-thin)) 0 0;
+  border-bottom: var(--border-width-thin) solid var(--border-light);
   min-height: 48px;
 }
 
@@ -99,7 +98,7 @@ defineProps({
 }
 
 .panel__spinner {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .panel__title {
@@ -136,11 +135,22 @@ defineProps({
 }
 
 .panel__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface-alt);
-  border-top: var(--border-width-thin) solid var(--border-main);
-  border-radius: 0 0 calc(var(--radius-lg) - var(--border-width-thin)) calc(var(--radius-lg) - var(--border-width-thin));
+  border-top: var(--border-width-thin) solid var(--border-light);
   font-size: var(--text-xs);
   color: var(--text-secondary);
+}
+
+.panel__foot-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel__foot-extra:empty {
+  display: none;
 }
 </style>

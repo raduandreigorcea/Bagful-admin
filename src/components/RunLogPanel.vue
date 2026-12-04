@@ -147,7 +147,11 @@ const clock = (t: string) => new Date(t).toLocaleTimeString('en-GB', { hour12: f
 
     <!-- Above the lines, not instead of them: one failed poll must not take a
          log that is already on screen away. -->
-    <StateBlock v-if="error" state="error" title="Could not read the log" :message="error" compact />
+    <StateBlock v-if="error" state="error" title="Could not read the log" :message="error" compact>
+      <template #action>
+        <button type="button" class="u-btn" @click="load">Try again</button>
+      </template>
+    </StateBlock>
     <StateBlock v-if="loading" state="loading" title="Reading the log" />
     <StateBlock
       v-else-if="!lines.length && !live && !error"
@@ -173,7 +177,7 @@ const clock = (t: string) => new Date(t).toLocaleTimeString('en-GB', { hour12: f
 <style scoped>
 .log__follow[aria-pressed='true'] {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 
 .log__follow-dot {

@@ -42,7 +42,7 @@ const route = useRoute()
 }
 
 .lost__link {
-  color: var(--color-primary);
+  color: var(--admin-link);
   font-weight: var(--weight-semibold);
   text-decoration: none;
   font-size: var(--text-sm);

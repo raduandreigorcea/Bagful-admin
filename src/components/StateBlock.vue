@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
+import { pageRefresh } from '../lib/pageRefresh'
 
 // Loading, empty and error, as one component, because a panel that hand-rolls
 // them gets one of them wrong. Most often it is the difference between "empty"
@@ -53,7 +54,18 @@ defineProps({
       <div class="message" :class="{ 'message--error': state === 'error' }">
         <h4 v-if="title" class="message__title">{{ title }}</h4>
         <p v-if="message" class="message__body">{{ message }}</p>
-        <slot name="action" />
+        <!-- An error offers the way out where it is read, not only up at the
+             top of the page. A caller with its own retry fills the slot. -->
+        <slot name="action">
+          <button
+            v-if="state === 'error' && pageRefresh"
+            type="button"
+            class="u-btn message__retry"
+            @click="pageRefresh()"
+          >
+            Try again
+          </button>
+        </slot>
       </div>
     </template>
   </div>
@@ -66,6 +78,10 @@ defineProps({
 
 .state--compact {
   padding: var(--space-4);
+}
+
+.message__retry {
+  margin-top: var(--space-3);
 }
 
 /* ── loading ─────────────────────────────────────────────────────────────── */

@@ -84,7 +84,7 @@ const hint = computed(() => `Last ${labels.value.length || 30} days, ${activity.
     <PageHeader
       :dashboard="DASHBOARDS.posthog"
       title="PostHog"
-      description="What people do in the app, counted per day. No person is ever named here."
+      description="What people do in the app, per day."
       :fetched-at="activity.fetchedAt.value"
       :busy="activity.fetching.value"
       @refresh="activity.refetch"
@@ -99,14 +99,14 @@ const hint = computed(() => `Last ${labels.value.length || 30} days, ${activity.
     </PanelCard>
 
     <template v-else>
-      <div class="grid">
-        <div class="span-4">
+      <div class="u-band">
+        <div>
           <StatTile label="Active today" :value="activeToday" hint="Signed-in people who opened the app" :loading="activity.loading.value" />
         </div>
-        <div class="span-4">
+        <div>
           <StatTile label="Searches" :value="total('search_performed')" :hint="hint" :loading="activity.loading.value" />
         </div>
-        <div class="span-4">
+        <div>
           <StatTile label="Barcode scans" :value="total('barcode_scanned')" :hint="hint" :loading="activity.loading.value" />
         </div>
       </div>

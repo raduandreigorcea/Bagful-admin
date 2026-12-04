@@ -8,7 +8,6 @@ import PanelCard from '../components/PanelCard.vue'
 import DataTable from '../components/DataTable.vue'
 import TablePager from '../components/TablePager.vue'
 import FilterBar from '../components/FilterBar.vue'
-import StatusPill from '../components/StatusPill.vue'
 import CopyValue from '../components/CopyValue.vue'
 import { useQuery, describeError } from '../lib/useQuery'
 import { useTableState } from '../lib/useTableState'
@@ -36,7 +35,7 @@ const exportAll = () =>
   )
 
 const columns: Column<AdminListRow>[] = [
-  { key: 'name', label: 'List', sortable: true, width: '23%' },
+  { key: 'name', label: 'List', sortable: true, width: '21%' },
   { key: 'owner_name', label: 'Owner', width: '16%' },
   { key: 'invite_code', label: 'Invite', width: '11%', hideBelow: 1400 },
   // 9, not 8: "Members" with its sort caret needs a hair over 8% and the header
@@ -45,9 +44,9 @@ const columns: Column<AdminListRow>[] = [
   { key: 'members', label: 'Members', numeric: true, sortable: true, width: '9%' },
   { key: 'items_open', label: 'Open', numeric: true, sortable: true, width: '7%', title: 'Unchecked items right now' },
   { key: 'items_total', label: 'Items', numeric: true, width: '7%', hideBelow: 1100, title: 'Items ever added' },
-  { key: 'purchases', label: 'Bought', numeric: true, sortable: true, width: '8%' },
+  { key: 'purchases', label: 'Bought', numeric: true, sortable: true, width: '9%' },
   { key: 'products_added', label: 'Products', numeric: true, width: '8%', hideBelow: 1400 },
-  { key: 'last_active', label: 'Last active', sortable: true, width: '11%' },
+  { key: 'last_active', label: 'Last active', sortable: true, width: '12%' },
 ]
 
 const rows = computed(() => lists.data.value?.rows ?? [])
@@ -63,8 +62,8 @@ function open(row: AdminListRow) {
 
 const DORMANT_DAYS = 30
 
-function activityTone(lastActive: string): 'good' | 'idle' {
-  return (Date.now() - new Date(lastActive).getTime()) / 86_400_000 <= DORMANT_DAYS ? 'good' : 'idle'
+function dormant(lastActive: string): boolean {
+  return (Date.now() - new Date(lastActive).getTime()) / 86_400_000 > DORMANT_DAYS
 }
 </script>
 
@@ -72,7 +71,7 @@ function activityTone(lastActive: string): 'good' | 'idle' {
   <div class="page">
     <PageHeader
       title="Lists"
-      description="Every group on this database, its roster and how much shopping actually happens in it."
+      description="Every list on this database."
       :fetched-at="lists.fetchedAt.value"
       :busy="lists.fetching.value"
       @refresh="lists.refetch"
@@ -134,11 +133,12 @@ function activityTone(lastActive: string): 'good' | 'idle' {
         </template>
 
         <template #cell-last_active="{ row }">
-          <StatusPill
-            :tone="activityTone(String(row.last_active))"
-            :label="formatRelative(String(row.last_active))"
+          <span
+            :class="{ 'u-muted': dormant(String(row.last_active)) }"
             :title="formatDateTime(String(row.last_active))"
-          />
+          >
+            {{ formatRelative(String(row.last_active)) }}
+          </span>
         </template>
       </DataTable>
 

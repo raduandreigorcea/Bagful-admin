@@ -152,7 +152,7 @@ const SOURCE: Record<MergeRecord['source'], string> = {
   <div class="page">
     <PageHeader
       title="Duplicates"
-      description="Products two shops wrote differently. Merge the ones that are the same product, mark the rest as different. Every merge is live for both apps and can be undone."
+      description="Merges are live in both apps and can be undone."
       :fetched-at="page.fetchedAt.value"
       :busy="page.busy.value"
       @refresh="page.refresh"

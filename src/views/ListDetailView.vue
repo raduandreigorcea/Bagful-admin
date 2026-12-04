@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useRoute, RouterLink } from 'vue-router'
 import UserChip from '../components/UserChip.vue'
 import { listLabel } from '../lib/listIcon'
 import PageHeader from '../components/PageHeader.vue'
@@ -24,7 +24,6 @@ import {
 import { formatCount, formatDateTime, formatRelative } from '../lib/format'
 
 const route = useRoute()
-const router = useRouter()
 
 const listId = computed(() => String(route.params.listId ?? ''))
 
@@ -158,54 +157,18 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
         </template>
       </PageHeader>
 
-      <div class="identity">
-        <dl class="identity__facts u-facts">
-          <div>
-            <dt>Owner</dt>
-            <dd>
-              <UserChip
-                :id="list.created_by"
-                :name="list.owner_name"
-                :src="list.owner_image_url"
-                :size="20"
-              />
-            </dd>
-          </div>
-          <div>
-            <dt>Invite code</dt>
-            <dd><CopyValue :value="list.invite_code" label="invite code" /></dd>
-          </div>
-          <div>
-            <dt>Item cap per member</dt>
-            <dd class="u-num">{{ list.max_items_per_member }}</dd>
-          </div>
-          <div>
-            <dt>Created</dt>
-            <dd :title="formatDateTime(list.created_at)">{{ formatRelative(list.created_at) }}</dd>
-          </div>
-          <div>
-            <dt>Last active</dt>
-            <dd :title="formatDateTime(list.last_active)">{{ formatRelative(list.last_active) }}</dd>
-          </div>
-          <div>
-            <dt>List id</dt>
-            <dd><CopyValue :value="list.id" :display="`${list.id.slice(0, 8)}…`" label="list id" /></dd>
-          </div>
-        </dl>
+      <div class="u-band">
+        <div><StatTile label="Members" :value="list.members" hint="On the roster" /></div>
+        <div><StatTile label="Moderators" :value="list.moderators" hint="Elevated rank" /></div>
+        <div><StatTile label="Open items" :value="list.items_open" hint="Unchecked now" /></div>
+        <div><StatTile label="Items ever" :value="list.items_total" hint="Added all time" /></div>
+        <div><StatTile label="Checkouts" :value="list.checkouts" hint="Completed shops" /></div>
+        <div><StatTile label="Products" :value="list.products_added" hint="Contributed rows" /></div>
       </div>
 
-      <div class="grid">
-        <div class="span-2"><StatTile label="Members" :value="list.members" hint="On the roster" /></div>
-        <div class="span-2"><StatTile label="Moderators" :value="list.moderators" hint="Elevated rank" /></div>
-        <div class="span-2"><StatTile label="Open items" :value="list.items_open" hint="Unchecked now" /></div>
-        <div class="span-2"><StatTile label="Items ever" :value="list.items_total" hint="Added all time" /></div>
-        <div class="span-2"><StatTile label="Checkouts" :value="list.checkouts" hint="Completed shops" /></div>
-        <div class="span-2"><StatTile label="Products" :value="list.products_added" hint="Contributed rows" /></div>
-      </div>
-
-      <div class="grid">
-        <div class="span-6">
-          <PanelCard title="Members" :note="`${detail.data.value?.members.length ?? 0} on the roster`" fill flush>
+      <div class="u-record">
+        <div>
+          <PanelCard title="Members" :note="`${detail.data.value?.members.length ?? 0} on the roster`" flush>
             <ul class="rows">
               <li v-for="member in detail.data.value?.members ?? []" :key="member.user_id" class="rows__row">
                 <UserChip
@@ -220,7 +183,7 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
                   :dot="false"
                 />
                 <span class="rows__meta u-num" :title="`${member.items_added} items added, ${member.items_open} open`">
-                  {{ formatCount(member.items_open) }} / {{ formatCount(member.items_added) }}
+                  {{ formatCount(member.items_open) }} open · {{ formatCount(member.items_added) }} added
                 </span>
                 <span class="rows__meta u-num">{{ formatCount(member.purchases) }} bought</span>
                 <time class="rows__meta" :title="formatDateTime(member.joined_at)">
@@ -229,25 +192,8 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
               </li>
             </ul>
           </PanelCard>
-        </div>
 
-        <div class="span-6">
-          <PanelCard title="Buys most often" note="By how many separate checkouts included it." fill>
-            <StateBlock
-              v-if="!topProducts.length"
-              state="empty"
-              title="Nothing bought yet"
-              message="This list has never completed a checkout."
-              compact
-            />
-            <BarChart v-else :bars="topProducts" :format="formatCount" dense :limit="10" />
-          </PanelCard>
-        </div>
-      </div>
-
-      <div class="grid">
-        <div class="span-7">
-          <PanelCard title="Shopping list" flush fill>
+          <PanelCard title="Shopping list" flush>
             <template #actions>
               <SegmentedControl
                 v-model="listFilter"
@@ -274,11 +220,12 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
             <ul v-else class="rows">
               <li v-for="item in listRows" :key="item.id" class="rows__row">
                 <span class="rows__item u-truncate">
-                  <span :class="{ 'rows__struck': item.checked }">{{ item.name }}</span>
+                  <span class="rows__name u-truncate" :class="{ 'rows__struck': item.checked }" :title="item.name">{{ item.name }}</span>
                   <span v-if="item.maker" class="rows__maker">{{ item.maker }}</span>
                 </span>
                 <span class="rows__qty u-num">×{{ item.quantity }}</span>
-                <StatusPill :tone="item.checked ? 'good' : 'idle'" :label="item.checked ? 'Checked' : 'Open'" :dot="false" />
+                <!-- Only where the two are mixed: under Open every pill said Open. -->
+                <StatusPill v-if="listFilter === 'all'" :tone="item.checked ? 'good' : 'idle'" :label="item.checked ? 'Checked' : 'Open'" :dot="false" />
                 <UserChip
                   class="rows__meta"
                   :id="item.added_by"
@@ -292,10 +239,8 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
               </li>
             </ul>
           </PanelCard>
-        </div>
 
-        <div class="span-5">
-          <PanelCard title="Recent checkouts" note="One row per shop. Click for what was in it." flush fill>
+          <PanelCard title="Recent checkouts" note="One row per shop. Click for what was in it." flush>
             <StateBlock
               v-if="!detail.data.value?.recent_checkouts.length"
               state="empty"
@@ -331,43 +276,87 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
               </li>
             </ul>
           </PanelCard>
+
+          <PanelCard
+            v-if="detail.data.value?.contributed_products.length"
+            title="Products this list contributed"
+            note="Visible only to this list until three different lists ask for the same thing."
+            flush
+          >
+            <ul class="rows">
+              <li v-for="product in detail.data.value.contributed_products" :key="product.id" class="rows__row">
+                <span class="rows__item u-truncate">
+                  {{ product.name }}
+                  <span v-if="product.maker" class="rows__maker">{{ product.maker }}</span>
+                </span>
+                <span v-if="product.barcode" class="rows__meta u-mono">{{ product.barcode }}</span>
+                <UserChip
+                  v-if="product.contributed_by"
+                  class="rows__meta"
+                  :id="product.contributed_by"
+                  :name="product.contributed_by_name"
+                  :src="product.contributed_by_image_url"
+                  :size="18"
+                />
+                <span class="rows__meta u-num">
+                  {{ formatCount(product.add_count) }} add{{ product.add_count === 1 ? '' : 's' }}
+                </span>
+                <time class="rows__meta" :title="formatDateTime(product.created_at)">
+                  {{ formatRelative(product.created_at) }}
+                </time>
+              </li>
+            </ul>
+          </PanelCard>
+        </div>
+        <div>
+          <PanelCard title="About">
+            <dl class="u-pairs">
+              <div>
+                <dt>Owner</dt>
+                <dd>
+                  <UserChip
+                    :id="list.created_by"
+                    :name="list.owner_name"
+                    :src="list.owner_image_url"
+                    :size="20"
+                  />
+                </dd>
+              </div>
+              <div>
+                <dt>Invite code</dt>
+                <dd><CopyValue :value="list.invite_code" label="invite code" /></dd>
+              </div>
+              <div>
+                <dt>Item cap per member</dt>
+                <dd class="u-num">{{ list.max_items_per_member }}</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd :title="formatDateTime(list.created_at)">{{ formatRelative(list.created_at) }}</dd>
+              </div>
+              <div>
+                <dt>Last active</dt>
+                <dd :title="formatDateTime(list.last_active)">{{ formatRelative(list.last_active) }}</dd>
+              </div>
+              <div>
+                <dt>List id</dt>
+                <dd><CopyValue :value="list.id" :display="`${list.id.slice(0, 8)}…`" label="list id" /></dd>
+              </div>
+            </dl>
+          </PanelCard>
+
+          <PanelCard title="Buys most often" note="By how many separate checkouts included it.">
+            <StateBlock
+              v-if="!topProducts.length"
+              state="empty"
+              title="Nothing bought yet"
+              message="This list has never completed a checkout."
+              compact
+            />
+            <BarChart v-else :bars="topProducts" :format="formatCount" dense :limit="10" />
+          </PanelCard>
         </div>
       </div>
-
-      <PanelCard
-        v-if="detail.data.value?.contributed_products.length"
-        title="Products this list contributed"
-        note="Rows in the app database's product_catalog, scoped to this list until three distinct lists ask for the same thing."
-        flush
-      >
-        <ul class="rows">
-          <li v-for="product in detail.data.value.contributed_products" :key="product.id" class="rows__row">
-            <span class="rows__item u-truncate">
-              {{ product.name }}
-              <span v-if="product.maker" class="rows__maker">{{ product.maker }}</span>
-            </span>
-            <span v-if="product.barcode" class="rows__meta u-mono">{{ product.barcode }}</span>
-            <UserChip
-              v-if="product.contributed_by"
-              class="rows__meta"
-              :id="product.contributed_by"
-              :name="product.contributed_by_name"
-              :src="product.contributed_by_image_url"
-              :size="18"
-            />
-            <span class="rows__meta u-num">
-              {{ formatCount(product.add_count) }} add{{ product.add_count === 1 ? '' : 's' }}
-            </span>
-            <time class="rows__meta" :title="formatDateTime(product.created_at)">
-              {{ formatRelative(product.created_at) }}
-            </time>
-          </li>
-        </ul>
-      </PanelCard>
-
-      <p class="foot">
-        <button type="button" class="foot__back" @click="router.back()">Back</button>
-      </p>
 
       <SideDrawer
         :open="openCheckout !== null"
@@ -418,7 +407,7 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
       :message="
         withdrawn
           ? 'Its members get it back exactly as they left it. Nothing was destroyed, so nothing has to be rebuilt.'
-          : 'Its members lose access to it and everything inside it. Nothing is destroyed — it moves to Bans and can be restored.'
+          : 'Its members lose access to it and everything inside it. Nothing is destroyed: it moves to Bans and can be restored.'
       "
       :confirm-label="withdrawn ? 'Restore' : 'Delete'"
       :tone="withdrawn ? 'primary' : 'danger'"
@@ -431,27 +420,6 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
 </template>
 
 <style scoped>
-
-.identity {
-  background: var(--bg-surface);
-  border: var(--border-width-thin) solid var(--border-main);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  box-shadow: var(--elevation-soft);
-}
-
-.identity__facts {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: var(--space-3);
-}
-
-.identity__facts dd {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-primary);
-}
 
 .rows {
   list-style: none;
@@ -511,14 +479,18 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
   gap: var(--space-2);
 }
 
+.rows__name {
+  min-width: 0;
+}
+
 .rows__struck {
   text-decoration: line-through;
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .rows__maker {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 /* The row aligns its texts on a shared baseline, which is right for a name at
@@ -537,7 +509,7 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
 
 .rows__meta {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   white-space: nowrap;
 }
 
@@ -562,11 +534,6 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
   padding-top: var(--space-3);
 }
 
-.foot {
-  margin: 0;
-}
-
-.foot__back,
 .back {
   background: none;
   border: var(--border-width-thin) solid var(--border-main);
@@ -580,7 +547,6 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
   display: inline-block;
 }
 
-.foot__back:hover,
 .back:hover {
   background: var(--bg-hover);
   color: var(--text-primary);

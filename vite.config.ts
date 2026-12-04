@@ -57,6 +57,12 @@ export default defineConfig({
     // not exist and every component test fails on mount with an error that does
     // not mention the environment at all.
     environment: 'happy-dom',
+    // Node 25+ ships its own global `localStorage`, a getter that returns
+    // undefined unless --localstorage-file is given, and it shadows
+    // happy-dom's: test/checks.test.ts then dies on `localStorage.clear()`.
+    // CI runs Node 22 and never sees it; a newer local Node does. Switching
+    // Node's off lets happy-dom's through, and Node 22 accepts the flag too.
+    execArgv: ['--no-experimental-webstorage'],
     // Tests live in test/, never beside the source. tsconfig.json already
     // includes test/**/*.ts, so they typecheck under the same strict flags as
     // src/ -- which is the point: a test that does not typecheck is not

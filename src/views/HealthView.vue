@@ -2,6 +2,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import UserChip from '../components/UserChip.vue'
 import AppSpinner from '../components/AppSpinner.vue'
+import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PanelCard from '../components/PanelCard.vue'
 import StatTile from '../components/StatTile.vue'
@@ -139,7 +140,6 @@ function scrapersLink(shop: RetailerHealth): string {
   if (shop.last_run?.id) query.set('run', shop.last_run.id)
   return `/scrapers?${query.toString()}`
 }
-
 
 /**
  * What is wrong with a shop, in one sentence, or null when nothing is.
@@ -328,7 +328,7 @@ const reachabilityHint = computed(() => {
   if (reachability.value === 'unknown') {
     return probes.error.value ? 'Could not run the probe' : 'Not measured yet'
   }
-  return reachability.value === 'ok' ? 'Slowest round trip, ms' : 'A project is not answering'
+  return reachability.value === 'ok' ? 'Slowest round trip' : 'A project is not answering'
 })
 
 const connectionsHint = computed(() => {
@@ -355,6 +355,21 @@ const checking = computed(
     site.loading.value ||
     services.loading.value ||
     pipelines.loading.value,
+)
+
+const STATE_WORD: Record<string, string> = {
+  good: 'OK',
+  live: 'Running',
+  idle: 'Checking',
+  warn: 'Look',
+  bad: 'Failing',
+}
+
+const URGENCY: Record<string, number> = { bad: 0, warn: 1 }
+
+/** What needs a look, first. The rest keeps the order it was listed in. */
+const sortedChecks = computed(() =>
+  [...checks.value].sort((a, b) => (URGENCY[a.tone] ?? 2) - (URGENCY[b.tone] ?? 2)),
 )
 
 const issues = computed<Issue[]>(() => {
@@ -415,7 +430,7 @@ const allClear = computed(() =>
   <div class="page">
     <PageHeader
       title="System Health"
-      description="Whether anything needs a look, and the detail behind the answer."
+      description="Whether anything needs a look."
       :fetched-at="page.fetchedAt.value"
       :busy="page.busy.value"
       @refresh="page.refresh"
@@ -457,13 +472,12 @@ const allClear = computed(() =>
       </div>
     </section>
 
-    <!-- Five tiles, so their own row of five rather than the twelve-column grid,
-         which does not divide by five. -->
-    <div class="tiles">
+    <div class="u-band">
       <div>
         <StatTile
           label="API"
           :value="slowest === null ? null : Math.round(slowest)"
+          format="ms"
           :hint="reachabilityHint"
           :loading="probes.loading.value"
           polarity="down-good"
@@ -510,16 +524,23 @@ const allClear = computed(() =>
 
     <PanelCard title="Checks" note="Each thing that must be working, checked when the page opened." :busy="page.busy.value">
       <ul class="checks">
-        <li v-for="check in checks" :key="check.key" class="check">
-          <StatusPill
-            :tone="check.tone"
-            :label="check.tone === 'good' ? 'OK' : check.tone === 'live' ? 'Running' : check.tone === 'idle' ? 'Checking' : check.tone === 'warn' ? 'Look' : 'Failing'"
-            :busy="check.tone === 'idle' || check.tone === 'live'"
-          />
+        <li v-for="check in sortedChecks" :key="check.key" class="check" :class="`check--${check.tone}`">
+          <!-- Fine is a quiet tick. Anything else gets its own mark and a tint,
+               and comes first: ten identical "OK" pills hid the one that was not. -->
+          <span class="check__mark">
+            <AppSpinner v-if="check.tone === 'idle' || check.tone === 'live'" :size="13" :label="STATE_WORD[check.tone]" />
+            <AppIcon
+              v-else
+              :name="check.tone === 'good' ? 'check' : check.tone === 'warn' ? 'triangle-alert' : 'x'"
+              :size="14"
+              :stroke="2.25"
+              :label="STATE_WORD[check.tone]"
+            />
+          </span>
           <span class="check__label">{{ check.label }}</span>
-          <a v-if="isExternal(check.href)" class="check__detail" :href="check.href" target="_blank" rel="noopener">{{ check.detail }}</a>
-          <RouterLink v-else-if="check.href" class="check__detail" :to="check.href">{{ check.detail }}</RouterLink>
-          <span v-else class="check__detail">{{ check.detail }}</span>
+          <a v-if="isExternal(check.href)" class="check__detail" :href="check.href" :title="check.detail" target="_blank" rel="noopener">{{ check.detail }}</a>
+          <RouterLink v-else-if="check.href" class="check__detail" :to="check.href" :title="check.detail">{{ check.detail }}</RouterLink>
+          <span v-else class="check__detail" :title="check.detail">{{ check.detail }}</span>
         </li>
       </ul>
     </PanelCard>
@@ -578,73 +599,6 @@ const allClear = computed(() =>
       </div>
 
     </div>
-
-    <PanelCard
-      title="Recent admin events"
-      note="What admins did here: bans, restores, grants, catalog edits."
-      :busy="refreshing(events)"
-      flush
-    >
-      <template #actions>
-        <SelectField
-          v-model="eventKind"
-          label="Kind"
-          :options="kindOptions"
-          @update:model-value="eventOffset = 0"
-        />
-      </template>
-
-      <DataTable
-        :columns="eventColumns"
-        :rows="eventRows"
-        row-key="id"
-        :loading="events.loading.value"
-        :error="events.error.value ? describeError(events.error.value).detail : ''"
-        empty-title="Nothing logged"
-        empty-message="No admin action or security event was recorded in this window."
-      >
-        <template #cell-kind="{ row }">
-          <StatusPill
-            :tone="severityOf(String(row.kind)) === 'error' ? 'bad' : severityOf(String(row.kind)) === 'warn' ? 'warn' : 'idle'"
-            :label="humanizeKind(String(row.kind))"
-          />
-        </template>
-        <template #cell-actor_name="{ row }">
-          <UserChip
-            v-if="row.actor"
-            :id="String(row.actor)"
-            :name="row.actor_name ? String(row.actor_name) : null"
-            :src="row.actor_image_url ? String(row.actor_image_url) : null"
-            :size="20"
-          />
-          <span v-else class="u-muted">unauthenticated</span>
-        </template>
-        <template #cell-list_name="{ row }">
-          <RouterLink v-if="row.list_id" :to="`/lists/${row.list_id}`" class="u-link u-truncate">
-            {{ row.list_name || 'Deleted list' }}
-          </RouterLink>
-          <span v-else class="u-muted">--</span>
-        </template>
-        <template #cell-detail="{ row }">
-          <EventDetail :detail="row.detail" :omit="row.actor ? ['actor'] : []" />
-        </template>
-        <template #cell-created_at="{ row }">
-          <span :title="formatDateTime(String(row.created_at))">
-            {{ formatRelative(String(row.created_at)) }}
-          </span>
-        </template>
-      </DataTable>
-
-      <template #footer>
-        <TablePager
-          :total="events.data.value?.total ?? 0"
-          :offset="eventOffset"
-          :limit="LIMIT"
-          :loading="events.fetching.value"
-          @go="eventOffset = $event"
-        />
-      </template>
-    </PanelCard>
 
     <div class="grid">
       <div class="span-7">
@@ -723,45 +677,117 @@ const allClear = computed(() =>
         </PanelCard>
       </div>
     </div>
+
+    <PanelCard
+      title="Recent admin events"
+      note="What admins did here: bans, restores, grants, catalog edits."
+      :busy="refreshing(events)"
+      flush
+    >
+      <template #actions>
+        <SelectField
+          v-model="eventKind"
+          label="Kind"
+          :options="kindOptions"
+          @update:model-value="eventOffset = 0"
+        />
+      </template>
+
+      <DataTable
+        :columns="eventColumns"
+        :rows="eventRows"
+        row-key="id"
+        :loading="events.loading.value"
+        :error="events.error.value ? describeError(events.error.value).detail : ''"
+        empty-title="Nothing logged"
+        empty-message="No admin action or security event was recorded in this window."
+      >
+        <template #cell-kind="{ row }">
+          <StatusPill
+            :tone="severityOf(String(row.kind)) === 'error' ? 'bad' : severityOf(String(row.kind)) === 'warn' ? 'warn' : 'idle'"
+            :label="humanizeKind(String(row.kind))"
+          />
+        </template>
+        <template #cell-actor_name="{ row }">
+          <UserChip
+            v-if="row.actor"
+            :id="String(row.actor)"
+            :name="row.actor_name ? String(row.actor_name) : null"
+            :src="row.actor_image_url ? String(row.actor_image_url) : null"
+            :size="20"
+          />
+          <span v-else class="u-muted">unauthenticated</span>
+        </template>
+        <template #cell-list_name="{ row }">
+          <RouterLink v-if="row.list_id" :to="`/lists/${row.list_id}`" class="u-link u-truncate">
+            {{ row.list_name || 'Deleted list' }}
+          </RouterLink>
+          <span v-else class="u-muted">--</span>
+        </template>
+        <template #cell-detail="{ row }">
+          <EventDetail :detail="row.detail" :omit="row.actor ? ['actor'] : []" />
+        </template>
+        <template #cell-created_at="{ row }">
+          <span :title="formatDateTime(String(row.created_at))">
+            {{ formatRelative(String(row.created_at)) }}
+          </span>
+        </template>
+      </DataTable>
+
+      <template #footer>
+        <TablePager
+          :total="events.data.value?.total ?? 0"
+          :offset="eventOffset"
+          :limit="LIMIT"
+          :loading="events.fetching.value"
+          @go="eventOffset = $event"
+        />
+      </template>
+    </PanelCard>
   </div>
 </template>
 
 <style scoped>
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-@media (max-width: 1100px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Two columns of lines: ten checks in one column is a scroll for no reason. */
+/* A grid of cells, mark beside name over detail: all ten fit in a glance. */
 .checks {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-6);
-}
-
-@media (max-width: 1100px) {
-  .checks {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-2);
 }
 
 .check {
   display: grid;
-  grid-template-columns: 6.5rem 9rem minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-thin) solid var(--border-light);
+  border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
+
+.check--warn {
+  background: var(--status-warn-bg);
+  border-color: transparent;
+}
+
+.check--bad {
+  background: var(--status-bad-bg);
+  border-color: transparent;
+}
+
+.check__mark {
+  grid-row: span 2;
+  display: inline-flex;
+  color: var(--text-secondary);
+}
+
+.check--good .check__mark { color: var(--status-good); }
+.check--warn .check__mark { color: var(--status-warn); }
+.check--bad .check__mark { color: var(--status-bad); }
 
 .check__label {
   font-weight: var(--weight-semibold);
@@ -769,14 +795,22 @@ const allClear = computed(() =>
 }
 
 .check__detail {
+  justify-self: start;
+  font-size: var(--text-xs);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-secondary);
 }
 
+a.check__detail {
+  text-decoration: none;
+}
+
 a.check__detail:hover {
-  color: var(--color-primary);
+  color: var(--admin-link);
+  text-decoration: underline;
 }
 
 /* ── the banner ───────────────────────────────────────────────────────────── */
@@ -859,9 +893,9 @@ a.check__detail:hover {
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
@@ -878,6 +912,7 @@ a.check__detail:hover {
   color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: 3px;
 }
 
@@ -892,7 +927,7 @@ a.check__detail:hover {
 }
 
 .status__link:hover {
-  text-decoration-thickness: 2px;
+  text-decoration-color: currentColor;
 }
 .status__issue--warn { color: var(--status-warn); }
 
@@ -902,6 +937,10 @@ a.check__detail:hover {
   margin: var(--space-4) 0 0;
   font-size: var(--text-sm);
   color: var(--text-secondary);
+}
+
+.conn:first-child {
+  margin-top: 0;
 }
 
 .config {
@@ -946,7 +985,7 @@ a.check__detail:hover {
 }
 
 .migrations__version {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   flex: none;
 }
 

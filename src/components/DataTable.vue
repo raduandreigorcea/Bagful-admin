@@ -1,10 +1,11 @@
 <script setup lang="ts" generic="T extends object">
-import { computed, ref } from 'vue'
+import { computed, inject, ref, shallowRef } from 'vue'
 import type { Column } from '../lib/uiTypes'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { formatCount } from '../lib/format'
 import StateBlock from './StateBlock.vue'
 import AppIcon from './AppIcon.vue'
+import { panelFootKey } from '../lib/panelFoot'
 
 // The table, which is most of this tool.
 //
@@ -73,6 +74,8 @@ const props = withDefaults(
     exportAll: undefined,
   },
 )
+
+const panelFoot = inject(panelFootKey, shallowRef(null))
 
 const emit = defineEmits<{
   (e: 'sort', key: string): void
@@ -327,7 +330,12 @@ async function exportCsv() {
       </table>
     </div>
 
-    <div v-if="exportName && rows.length && !error" class="table-export">
+    <Teleport :to="panelFoot" :disabled="!panelFoot">
+    <div
+      v-if="exportName && rows.length && !error"
+      class="table-export"
+      :class="{ 'table-export--foot': panelFoot }"
+    >
       <span v-if="exportNote" class="table-export__note" role="status">{{ exportNote }}</span>
       <button
         type="button"
@@ -339,6 +347,7 @@ async function exportCsv() {
         {{ exporting ? 'Exporting…' : 'Export CSV' }}
       </button>
     </div>
+    </Teleport>
 
     <StateBlock
       v-if="error"
@@ -376,6 +385,11 @@ async function exportCsv() {
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-top: var(--border-width-thin) solid var(--border-light);
+}
+
+.table-export--foot {
+  padding: 0;
+  border-top: 0;
 }
 
 .table-export__note {
@@ -429,10 +443,8 @@ async function exportCsv() {
   border-bottom: var(--border-width-thin) solid var(--border-main);
   padding: var(--space-2) var(--space-3);
   text-align: left;
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-bold);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caption);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -495,6 +507,10 @@ async function exportCsv() {
   text-align: right;
 }
 
+.table td.u-num {
+  white-space: nowrap;
+}
+
 .table th.is-center,
 .table td.is-center {
   text-align: center;
@@ -528,7 +544,7 @@ async function exportCsv() {
 
 .table__caret--on {
   opacity: 1;
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 
 .table__row--skeleton td {

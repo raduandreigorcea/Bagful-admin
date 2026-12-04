@@ -62,6 +62,14 @@
   --admin-zebra: rgba(15, 23, 42, 0.016);
   --admin-selected: var(--color-primary-bg);
 
+  /* ── text that has to be read ───────────────────────────────────────────
+   * Bagful's --text-disabled is 2.4:1 on the chrome and 2.8:1 on a card, and
+   * this tool sets captions, hints and ids in it: none of them disabled. Same
+   * for the brand green as link text, 4.0:1 on white. Both clear 4.5:1 here;
+   * dark already did, so it points straight back. */
+  --admin-text-faint: #726b63;
+  --admin-link: #39704f;
+
   /* The brand wash: the ground under the live sidebar row and under a page's
    * section mark. Its own token rather than --color-primary-bg, which cannot do
    * this job on either theme -- in light it is #f0f4f1, near enough to the
@@ -72,15 +80,14 @@
   --admin-accent-wash: #e3efe8;
 
   /* ── the caption ─────────────────────────────────────────────────────────
-   * The small uppercase label that names a value: a dt in a facts list, the
-   * heading over a command-palette group, the label on a form field.
+   * The small label that names a value: a dt in a facts list, the heading over
+   * a command-palette group, the label on a form field. Sentence case: with
+   * every column head, tile label and nav heading in tracked capitals, the
+   * labels shouted louder than the values under them.
    *
-   * These are tokens because the style was written out TWELVE times, in nine
-   * files, always as the same five declarations -- and the gap under it had
-   * drifted to 2px in some and 3px in others, which is not a decision anybody
-   * made. Tracking is a token as well because the table header wanted the same
-   * role and had reached 0.05em independently. */
-  --tracking-caption: 0.06em;
+   * These are tokens because the style was once written out TWELVE times, in
+   * nine files. */
+  --tracking-caption: 0;
   --caption-gap: 2px;
 
   /* ── the ledger rule ─────────────────────────────────────────────────────
@@ -99,26 +106,11 @@
    * between known and unknown becomes the most legible thing on the screen,
    * which is what this tool is actually for.
    *
-   * `--rule-ink` is deliberately darker than --border-main: it is a baseline
-   * carrying a number, not a box edge, and at --border-main it read as a table
-   * that had lost its cell. */
-  /* Ink, not furniture.
-   *
-   * This was #c3c9d2 -- the same grey family as --border-main, which is already
-   * drawn around every card on the screen. The rule was technically present and
-   * visually absent: it read as one more box edge in a tool that is mostly box
-   * edges, which is the opposite of the job it was given.
-   *
-   * A baseline under a number has to look DRAWN. Dark enough to be a mark
-   * somebody made, warm-shifted off pure slate so it belongs to the same family
-   * as the brand rather than to the browser's default grey. */
-  --rule-ink: #3a4650;
+   * The rule is a hairline. It was 2px of dark ink, and six tiles in a row read
+   * as six heavy underlines; known and unknown are told apart by the hatch. */
+  --rule-ink: var(--border-main);
   --rule-empty: #c9cfd7;
-  /* 2px, not 1.5. A sub-pixel border rounds down to 1px at DPR 1, which made the
-   * rule exactly as heavy as an ordinary box edge and cost it the one job it
-   * has: reading as a baseline a number rests on rather than as a cell that
-   * lost its table. */
-  --rule-weight: 2px;
+  --rule-weight: 1px;
 
   /* The hatch an unrecorded slot is filled with. 45 degrees, wide enough to
    * read as "blank form" rather than as a texture, and low-contrast enough that
@@ -191,7 +183,7 @@
   /* Recessive by design. A grid line that competes with the data is a grid line
    * drawn too dark. */
   --chart-grid: rgba(15, 23, 42, 0.08);
-  --chart-axis: var(--text-disabled);
+  --chart-axis: var(--admin-text-faint);
   /* The gap a mark leaves against whatever is behind it, so adjacent bars and
    * overlapping points read as separate objects rather than one shape. */
   --chart-gap: var(--bg-surface);
@@ -207,7 +199,7 @@
   --status-warn-bg: var(--warning-bg);
   --status-bad: var(--danger-text);
   --status-bad-bg: var(--danger-bg);
-  --status-idle: var(--text-disabled);
+  --status-idle: var(--admin-text-faint);
   --status-idle-bg: var(--bg-hover);
   /* Something happening right now: a crawl still reading. Blue, because every
    * other state on a shop card is warm or green -- amber "needs a look", red
@@ -232,12 +224,12 @@
 }
 
 :root[data-theme='dark'] {
+  --admin-text-faint: var(--text-disabled);
+  --admin-link: var(--color-primary);
+
   --stage-shed: #4a5561;
   --stage-shed-ink: #98a2b0;
 
-  /* The rule has to stay a baseline in the dark, not a glow: lifted just enough
-   * off the surface to carry a number, and the hatch lifted with it. */
-  --rule-ink: #454f5c;
   --rule-empty: #333c47;
   --rule-hatch: repeating-linear-gradient(
     45deg,
@@ -303,6 +295,15 @@
   user-select: text;
 }
 
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-primary);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 28%, transparent);
+}
+
 body {
   /* The dashboard scrolls inside its content pane, not as a page, so the shell
    * stays put while a 200-row table moves. */
@@ -313,11 +314,10 @@ body {
  * a <dl> so a list of facts does not need the class repeated on every <dt>. */
 .u-caption,
 .u-facts dt {
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-bold);
-  text-transform: uppercase;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-caption);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .u-facts dt {
@@ -375,8 +375,14 @@ body {
    .u-truncate is already a block or a flex item; the two links are not, and a
    list called ".Radu si Cristina <3" was painting 17px past its cell.
    Qualified by the element so the two dozen spans are left exactly as they are. */
+td > span.u-truncate,
 a.u-truncate {
   display: block;
+}
+
+/* A link written without a class was the browser's own blue underline. */
+.shell__main a:where(:not([class])) {
+  color: var(--admin-link);
 }
 
 /* A visually hidden label, for the cases where an icon carries an action and a
@@ -527,7 +533,7 @@ a.u-truncate {
  * and the only .link was scoped to HealthView, so its list names rendered as the
  * browser's blue underline. */
 .u-link {
-  color: var(--color-primary);
+  color: var(--admin-link);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   text-decoration: none;
@@ -558,10 +564,11 @@ a.u-truncate {
 /* "+3": the shops a narrow cell leaves out. */
 .u-shop--more {
   background: none;
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .u-btn {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -597,6 +604,41 @@ a.u-truncate {
 
 .u-btn--danger:hover:not(:disabled) {
   background: var(--danger-bg);
+}
+
+/* The one action a form exists for. */
+.u-btn--primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--text-inverse);
+}
+
+.u-btn--primary:hover:not(:disabled) {
+  background: var(--color-primary);
+  filter: brightness(0.94);
+}
+
+/* A button repeated on twenty-five rows drops its box: fifty outlined rectangles,
+ * half of them red, were the loudest thing on every table. The word stays, the
+ * box and the danger tint arrive with the pointer or the keyboard. */
+.table td .u-btn:not(.u-btn--primary) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.table td .u-btn:not(.u-btn--primary):hover:not(:disabled),
+.table td .u-btn:not(.u-btn--primary):focus-visible {
+  background: var(--bg-surface);
+  border-color: var(--border-main);
+  color: var(--text-primary);
+}
+
+.table td .u-btn.u-btn--danger:hover:not(:disabled),
+.table td .u-btn.u-btn--danger:focus-visible {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
 /* One focus treatment for the whole tool, on the keyboard only. Keyboard
@@ -689,6 +731,100 @@ a.u-truncate {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ── the figure band ──────────────────────────────────────────────────────
+ * A page's headline figures in one surface, divided by hairlines, instead of a
+ * row of separate boxes. Wraps each StatTile in a child element. The gap over a
+ * coloured ground is what draws the dividers, so a wrapped row divides too. */
+.u-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--border-light);
+  border: var(--border-width-thin) solid var(--border-main);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-soft);
+  overflow: hidden;
+}
+
+.u-band > * {
+  flex: 1 1 0;
+  min-width: 9rem;
+  background: var(--bg-surface);
+}
+
+/* Doubled class: the tile's own scoped rules weigh the same as one. */
+.u-band .tile.tile {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.u-band .tile.tile--unrecorded {
+  background-color: var(--unrecorded-bg);
+}
+
+/* The dividers do the separating here, so only the empty, hatched seat keeps
+   its rule. */
+.u-band .tile__row.tile__row:not(.tile__row--empty) {
+  border-bottom-color: transparent;
+}
+
+@media (max-width: 1250px) {
+  .u-band > * {
+    flex-basis: 30%;
+  }
+}
+
+/* ── a record page ────────────────────────────────────────────────────────
+ * What a thing has done down the wide column, what it is down the side. Each
+ * panel is as tall as its content: equal-height pairs left half of one empty. */
+.u-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.u-record > * {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .u-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Label left, value right, one fact to a line. */
+.u-pairs {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.u-pairs > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.u-pairs dt {
+  font-size: var(--text-xs);
+  color: var(--admin-text-faint);
+}
+
+.u-pairs dd {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 /* ── the grid content sits on ─────────────────────────────────────────────── */

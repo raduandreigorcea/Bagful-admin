@@ -251,6 +251,27 @@ describe('the scrapers page', () => {
     expect(wrapper.find('.history').attributes('data-rows')).toBe('2')
   })
 
+  // Weeks of "Completed" bury the nights worth opening.
+  it("narrows the history to the runs that went wrong", async () => {
+    const many = ["1", "2", "3", "4", "5"].map((id) =>
+      run({ id, shop: `s${id}`, started_at: `2026-09-17T06:0${9 - Number(id)}:00Z` }),
+    )
+    state.runs = [
+      ...many,
+      run({ id: "6", started_at: "2026-09-16T06:00:00Z" }),
+      run({ id: "7", status: "failed", started_at: "2026-09-15T06:00:00Z" }),
+    ]
+    // The shared panel stub leaves actions out; this is the one test that needs them.
+    const PanelCard = { template: '<section><slot name="actions" /><slot /></section>' }
+    const wrapper = mount(ScrapersView, { global: { stubs: { ...stubs, PanelCard } } })
+    await flushPromises()
+    expect(wrapper.find(".history").attributes("data-rows")).toBe("2")
+    const problems = wrapper.findAll("[role=radio]").find((r) => r.text().startsWith("Problems"))!
+    expect(problems.text()).toBe("Problems (1)")
+    await problems.trigger("click")
+    expect(wrapper.find(".history").attributes("data-rows")).toBe("1")
+  })
+
   // One row of cards, however wide the window: what does not fit on it goes to
   // the history rather than onto a second row.
   it('draws only as many cards as fit on one row', async () => {

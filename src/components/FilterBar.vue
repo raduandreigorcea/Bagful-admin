@@ -57,6 +57,7 @@ onBeforeUnmount(() => {
         class="filters__input"
         type="search"
         :placeholder="placeholder"
+        :aria-label="placeholder"
         autocomplete="off"
         spellcheck="false"
       />
@@ -117,7 +118,7 @@ onBeforeUnmount(() => {
 }
 
 .filters__icon {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .filters__input {
@@ -139,7 +140,7 @@ onBeforeUnmount(() => {
   border: none;
   background: none;
   cursor: pointer;
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-size: var(--text-lg);
   line-height: 1;
   padding: 0 var(--space-1);
@@ -165,6 +166,6 @@ onBeforeUnmount(() => {
 
 .filters__busy {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 </style>

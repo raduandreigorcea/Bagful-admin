@@ -127,7 +127,7 @@ function reload() {
 
 .boundary__summary {
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   cursor: pointer;
   user-select: none;
 }

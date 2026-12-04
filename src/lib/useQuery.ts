@@ -187,6 +187,22 @@ export function describeError(error: Error | null): { title: string; detail: str
     }
   }
 
+  // The two failures that pass on their own, said as what to do about them.
+  if (raw.code === '57014') {
+    return {
+      title: 'The database took too long',
+      detail: `Try again in a moment. If the page has a time range, a shorter one asks for less. (${error.message})`,
+      forbidden: false,
+    }
+  }
+  if (/Failed to fetch|NetworkError|Load failed/i.test(error.message)) {
+    return {
+      title: 'Could not reach the server',
+      detail: `Check your connection, then try again. (${error.message})`,
+      forbidden: false,
+    }
+  }
+
   return {
     title: 'Request failed',
     detail: [error.message, raw.details, raw.hint].filter(Boolean).join(' · '),

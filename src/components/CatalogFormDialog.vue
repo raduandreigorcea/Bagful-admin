@@ -342,7 +342,7 @@ useModal({
 
 .cf__hint {
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .cf__error {

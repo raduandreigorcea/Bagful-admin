@@ -24,7 +24,7 @@ import { formatCount } from '../lib/format'
 //   bad   red     failed
 //   idle  grey    never run, or switched off
 
-export interface ShopFact {
+interface ShopFact {
   label: string
   value: string
   title?: string
@@ -197,13 +197,10 @@ const percent = computed(() =>
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  padding: var(--space-4);
   background: var(--bg-surface);
   border: var(--border-width-thin) solid var(--border-main);
   border-radius: var(--radius-md);
-  /* An inset edge rather than a border-left: it follows the card's rounding and
-     does not shift the content by its own width when the state changes. */
-  box-shadow: inset 4px 0 0 var(--edge);
   min-width: 0;
   /* The card answers to its own width, not the window's: the same 240px card
      turns up in a five-wide row on a laptop and a two-wide one on a narrowed
@@ -257,14 +254,11 @@ const percent = computed(() =>
 .shop--warn { --edge: var(--status-warn-edge); --tint: var(--status-warn-bg); --ink: var(--status-warn); }
 .shop--bad { --edge: var(--status-bad); --tint: var(--status-bad-bg); --ink: var(--status-bad); }
 
-/* Every state washes the card in its own tint, so no one state reads as the odd
-   card out. A shop somebody has to act on gets a stronger wash. */
-.shop {
-  background: color-mix(in srgb, var(--tint) 40%, var(--bg-surface));
-}
-
+/* Only a shop somebody has to act on is tinted. With every card washed in its
+   own state, the one that needed a look was one colour among five. */
 .shop--attention {
-  background: color-mix(in srgb, var(--tint) 70%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--edge) 55%, var(--border-main));
+  background: color-mix(in srgb, var(--tint) 55%, var(--bg-surface));
 }
 
 .shop__head {

@@ -80,7 +80,7 @@ const sparks = computed(() => ({
 // Allowed to fail, like the searches: where PostHog is not connected the card says so.
 const versionSpread = useQuery((signal) => fetchVersionSpread(signal))
 const versionSlices = computed(() =>
-  (versionSpread.data.value ?? []).map((row) => ({ key: row.version ?? 'unknown', label: row.version ? `v${row.version}` : 'Not seen', value: row.people })),
+  (versionSpread.data.value ?? []).map((row) => ({ key: row.version, label: `v${row.version}`, value: row.people })),
 )
 
 const listSizes = computed(() =>
@@ -139,7 +139,7 @@ const overviewError = computed(() => describeError(overview.error.value))
   <div class="page">
     <PageHeader
       title="Overview"
-      description="Totals as they stand now, and what moved inside the chosen window. Read live from the app database; searches come from PostHog."
+      description="Totals now, and what moved in the window."
       :fetched-at="page.fetchedAt.value"
       :busy="page.busy.value"
       @refresh="page.refresh"
@@ -159,8 +159,8 @@ const overviewError = computed(() => describeError(overview.error.value))
     <template v-else>
       <!-- Totals. These ignore the range on purpose: a 24h view should not make
            it look as though there are three lists in the world. -->
-      <div class="grid">
-        <div class="span-2">
+      <div class="u-band">
+        <div>
           <StatTile
             label="Users"
             :value="overview.data.value?.totals.users ?? null"
@@ -169,7 +169,7 @@ const overviewError = computed(() => describeError(overview.error.value))
             hint="Profiles that exist"
           />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile
             label="Active users"
             :value="overview.data.value?.window.active_users ?? null"
@@ -179,7 +179,7 @@ const overviewError = computed(() => describeError(overview.error.value))
             hint="Wrote something in the window"
           />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile
             label="Lists"
             :value="overview.data.value?.totals.lists ?? null"
@@ -189,7 +189,7 @@ const overviewError = computed(() => describeError(overview.error.value))
             hint="Groups that exist"
           />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile
             label="Open list items"
             :value="overview.data.value?.totals.list_items_open ?? null"
@@ -198,7 +198,7 @@ const overviewError = computed(() => describeError(overview.error.value))
             hint="Unchecked, right now"
           />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile
             label="Items bought"
             :value="overview.data.value?.totals.purchases ?? null"
@@ -208,7 +208,7 @@ const overviewError = computed(() => describeError(overview.error.value))
             hint="Rows in purchase history"
           />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile
             label="Searches"
             :value="searchCount"
@@ -217,16 +217,16 @@ const overviewError = computed(() => describeError(overview.error.value))
             :hint="searchHint"
             :loading="posthog.loading.value"
             :unrecorded="!posthog.loading.value && searchCount === null && !searches.available"
-            :unrecorded-reason="searches.available ? '' : 'search_catalog() writes nothing, and PostHog did not answer'"
+            :unrecorded-reason="searches.available ? '' : 'Searches are only counted by PostHog, and it did not answer'"
           />
         </div>
       </div>
 
       <div class="grid">
-        <div class="span-12">
+        <div class="span-8">
           <PanelCard
             title="Activity"
-            :note="`Counted per ${range.bucket}. Empty buckets are drawn, not skipped.`"
+            :note="`Counted per ${range.bucket}.`"
             fill
           >
             <StateBlock v-if="series.loading.value" state="loading" :lines="5" />
@@ -236,83 +236,16 @@ const overviewError = computed(() => describeError(overview.error.value))
               title="Could not load the series"
               :message="series.error.value.message"
             />
-            <!-- The chart scales with its width and keeps its proportions, so
-                 across the full row a shorter viewBox is what keeps it about as
-                 tall as it was at two thirds of the row. -->
             <LineChart
               v-else
               :series="activitySeries"
               :labels="chartLabels"
-              :height="175"
+              :height="240"
               :format="formatCompact"
             />
           </PanelCard>
         </div>
-
-      </div>
-
-      <div class="grid">
-        <div class="span-3">
-          <PanelCard title="Lists and members" note="Members per list, then lists per account." fill>
-            <StateBlock v-if="overview.loading.value" state="loading" :lines="4" />
-            <StateBlock
-              v-else-if="!listSizes.length && !membershipSpread.length"
-              state="empty"
-              title="No lists"
-              message="Nothing to distribute yet."
-            />
-            <div v-else class="spreads">
-              <section v-if="listSizes.length">
-                <h3 class="spreads__title">Members per list</h3>
-                <BarChart :bars="listSizes" :format="formatCount" dense />
-              </section>
-              <section v-if="membershipSpread.length">
-                <h3 class="spreads__title">Lists per account</h3>
-                <BarChart :bars="membershipSpread" :format="formatCount" dense />
-              </section>
-            </div>
-          </PanelCard>
-        </div>
-
-        <div class="span-3">
-          <PanelCard title="App versions" note="People by the version they last used, PostHog, past 30 days." fill>
-            <StateBlock v-if="versionSpread.loading.value" state="loading" :lines="4" />
-            <StateBlock
-              v-else-if="versionSpread.error.value"
-              state="error"
-              title="Could not load versions"
-              :message="versionSpread.error.value.message"
-            />
-            <StateBlock
-              v-else-if="!versionSlices.length"
-              state="empty"
-              title="No versions yet"
-              message="PostHog has not seen anyone in the past 30 days."
-            />
-            <PieChart v-else :bars="versionSlices" :format="formatCount" />
-          </PanelCard>
-        </div>
-
-        <div class="span-3">
-          <PanelCard title="Catalog by country" note="Scraped products in each market." fill>
-            <StateBlock v-if="catalog.loading.value" state="loading" :lines="4" />
-            <StateBlock
-              v-else-if="catalog.error.value"
-              state="error"
-              title="Could not load the catalog"
-              :message="catalog.error.value.message"
-            />
-            <StateBlock
-              v-else-if="!catalogCountries.length"
-              state="empty"
-              title="No counts yet"
-              message="The catalog has not been counted, or is not configured."
-            />
-            <PieChart v-else :bars="catalogCountries" :format="formatCompact" />
-          </PanelCard>
-        </div>
-
-        <div class="span-3">
+        <div class="span-4 spread-cell">
           <PanelCard title="System" note="Reachability measured from this browser." fill>
             <StateBlock v-if="probes.loading.value" state="loading" :lines="3" />
             <div v-else class="system">
@@ -348,11 +281,79 @@ const overviewError = computed(() => describeError(overview.error.value))
           </PanelCard>
         </div>
       </div>
+
+      <div class="grid">
+        <div class="span-4">
+          <PanelCard title="App versions" note="People by the version they last used, PostHog, past 30 days." fill>
+            <StateBlock v-if="versionSpread.loading.value" state="loading" :lines="4" />
+            <StateBlock
+              v-else-if="versionSpread.error.value"
+              state="error"
+              title="Could not load versions"
+              :message="versionSpread.error.value.message"
+            />
+            <StateBlock
+              v-else-if="!versionSlices.length"
+              state="empty"
+              title="No versions yet"
+              message="PostHog has not seen anyone in the past 30 days."
+            />
+            <PieChart v-else :bars="versionSlices" :format="formatCount" />
+          </PanelCard>
+        </div>
+        <div class="span-4">
+          <PanelCard title="Catalog by country" note="Scraped products in each market." fill>
+            <StateBlock v-if="catalog.loading.value" state="loading" :lines="4" />
+            <StateBlock
+              v-else-if="catalog.error.value"
+              state="error"
+              title="Could not load the catalog"
+              :message="catalog.error.value.message"
+            />
+            <StateBlock
+              v-else-if="!catalogCountries.length"
+              state="empty"
+              title="No counts yet"
+              message="The catalog has not been counted, or is not configured."
+            />
+            <PieChart v-else :bars="catalogCountries" :format="formatCompact" />
+          </PanelCard>
+        </div>
+        <div class="span-4 spread-cell">
+          <PanelCard title="Lists and members" note="Members per list, then lists per account." fill>
+            <StateBlock v-if="overview.loading.value" state="loading" :lines="4" />
+            <StateBlock
+              v-else-if="!listSizes.length && !membershipSpread.length"
+              state="empty"
+              title="No lists"
+              message="Nothing to distribute yet."
+            />
+            <div v-else class="spreads">
+              <section v-if="listSizes.length">
+                <h3 class="spreads__title">Members per list</h3>
+                <BarChart :bars="listSizes" :format="formatCount" dense />
+              </section>
+              <section v-if="membershipSpread.length">
+                <h3 class="spreads__title">Lists per account</h3>
+                <BarChart :bars="membershipSpread" :format="formatCount" dense />
+              </section>
+            </div>
+          </PanelCard>
+        </div>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
+/* A cell that would sit alone on its row once the grid goes two across takes
+   the whole of it, rather than leaving a hole beside it. */
+@media (max-width: 1100px) {
+  .grid > .spread-cell {
+    grid-column: span 12;
+  }
+}
+
 .spreads {
   display: flex;
   flex-direction: column;
@@ -426,7 +427,7 @@ const overviewError = computed(() => describeError(overview.error.value))
 
 .system__link {
   font-size: var(--text-xs);
-  color: var(--color-primary);
+  color: var(--admin-link);
   text-decoration: none;
   font-weight: var(--weight-semibold);
 }

@@ -162,8 +162,10 @@ const error = computed(() => (products.error.value ? describeError(products.erro
 // and the wrapper picked up a few pixels of scroll. The three per cent comes off
 // Product, which had the most to spare.
 const columns: Column<CatalogProductRow>[] = [
-  { key: 'select', label: '', width: '3%', minPx: 36 },
-  { key: 'canonical_name', label: 'Product', width: '29%' },
+  // 4%, not 3: the table's floor is minPx / share, and 36px at 3% forced the
+  // whole table to 1200px, clipping Remove on a 1440px window.
+  { key: 'select', label: '', width: '4%', minPx: 36 },
+  { key: 'canonical_name', label: 'Product', width: '26%' },
   // Which shops carry it. This one column replaced Type, Record and Source at
   // once, because all three described a catalog of imported concepts: there is
   // no generic/commercial split any more, no completeness grade, and provenance
@@ -171,9 +173,9 @@ const columns: Column<CatalogProductRow>[] = [
   //
   // Three pills and a +N measure 142px with the cell's padding and no longer
   // shrink (see .u-shop in admin.css), so the floor stays.
-  { key: 'retailers', label: 'Shops', width: '18%', minPx: 142 },
-  { key: 'min_price', label: 'From', numeric: true, width: '10%', hideBelow: 1400 },
-  { key: 'popularity', label: 'Popularity', numeric: true, width: '12%' },
+  { key: 'retailers', label: 'Shops', width: '27%', minPx: 142 },
+  { key: 'min_price', label: 'From', numeric: true, width: '9%', hideBelow: 1400 },
+  { key: 'popularity', label: 'Popularity', numeric: true, width: '9%' },
   // 9%, because at 8 the column is 63px inside its padding and "4 days ago"
   // needs 66 -- so it wrapped to two lines in the 1400 to 1450 band and nowhere
   // else, which is the most confusing kind of layout bug to be told about.
@@ -189,7 +191,7 @@ const columns: Column<CatalogProductRow>[] = [
   // and 14% of the narrowest panel that ever shows labels (1099px at a 1401px
   // window) is 154 -- one pixel short, which is how `Remove` gets clipped again.
   // The point came off Product, which had the most to spare.
-  { key: 'actions', label: '', width: '18%', align: 'right', minPx: 80 },
+  { key: 'actions', label: '', width: '15%', align: 'right', minPx: 80 },
 ]
 
 // ─── how popularity is drawn ─────────────────────────────────────────────────
@@ -212,7 +214,7 @@ function earned(row: CatalogProductRow): string {
 // Three, then a count. There are only three shops today, so the overflow never
 // fires -- it is here because a fourth is one line in a registry, and a cell
 // that wraps the day somebody adds one is a worse discovery than a +1.
-const RETAILERS_SHOWN = 3
+const RETAILERS_SHOWN = 2
 
 // What the name cell says on hover, which is where the two counts that lost
 // their columns went.
@@ -367,7 +369,7 @@ const removalMessage = computed(() => {
   <div class="page">
     <PageHeader
       title="Catalog"
-      description="The reference products the app ships and discovers. Shared live by production and development."
+      description="Shared by production and development."
       :fetched-at="products.fetchedAt.value"
       :busy="products.fetching.value"
       @refresh="products.refetch()"
@@ -505,7 +507,7 @@ const removalMessage = computed(() => {
           <span
             v-else
             class="u-muted"
-            title="No shop currently lists it. Not deleted -- the next scrape may bring it back."
+            title="No shop currently lists it. Not deleted: the next scrape may bring it back."
           >--</span>
         </template>
         <!-- Cheapest across the shops that have it IN STOCK. Empty when nobody
@@ -619,7 +621,7 @@ const removalMessage = computed(() => {
 
 .filters-btn--on {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 
 .filters-btn__count {
@@ -673,7 +675,7 @@ const removalMessage = computed(() => {
   border: none;
   background: none;
   padding: 0 var(--space-1);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-size: var(--text-2xs);
   cursor: pointer;
 }
@@ -714,7 +716,7 @@ const removalMessage = computed(() => {
 
 .prod__code {
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 /* ─── the completeness tier ──────────────────────────────────────────────────
@@ -738,22 +740,23 @@ const removalMessage = computed(() => {
 .tier--a {
   border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
   background: color-mix(in srgb, var(--color-primary) 12%, var(--bg-surface));
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 
 .tier--c {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 /* ─── markets ────────────────────────────────────────────────────────────────
    Codes as chips rather than a space-joined string, which read as one long word
-   and wrapped mid-country. Three, then a count: a ninth chip is not information
-   at this width, it is a cell that grows. */
+   and wrapped mid-country. Three, then a count. */
+/* Wraps onto a second line where the column is narrow. On one line the chips ran
+   on into the price beside them. */
 .mk {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  flex-wrap: nowrap;
+  gap: 2px var(--space-1);
+  flex-wrap: wrap;
 }
 
 /* The chips themselves are .u-shop in admin.css. */
@@ -789,11 +792,11 @@ const removalMessage = computed(() => {
    any colour. */
 .pop__split {
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   white-space: nowrap;
 }
 
 .pop__split--earned {
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 </style>

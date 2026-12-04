@@ -292,7 +292,7 @@ export function runPill(
 export const CARD_COUNT = 5
 
 /** A card is never narrower than this, in rem: below it the facts crowd. */
-export const CARD_MIN_REM = 14
+const CARD_MIN_REM = 14
 
 /**
  * How many cards fit on one row of `width` px, from one to CARD_COUNT.
@@ -343,7 +343,7 @@ export function runDurationMs(
  * as the same state; and no longer `idle`, whose grey read as a shop nobody had
  * started.
  */
-export function runTone(status: RunStatus): 'good' | 'warn' | 'bad' | 'live' {
+function runTone(status: RunStatus): 'good' | 'warn' | 'bad' | 'live' {
   if (status === 'completed') return 'good'
   if (status === 'partial') return 'warn'
   if (status === 'failed') return 'bad'
@@ -444,7 +444,7 @@ export function runMessage(run: Pick<ScrapeRunRow, 'shop' | 'error'>): string | 
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-export function runLabel(status: RunStatus): string {
+function runLabel(status: RunStatus): string {
   if (status === 'completed') return 'Completed'
   if (status === 'partial') return 'Refused to sweep'
   if (status === 'failed') return 'Failed'

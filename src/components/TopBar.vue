@@ -143,7 +143,8 @@ async function requestSignOut() {
       <span class="u-sr">Toggle sections</span>
     </button>
 
-    <nav class="crumbs" aria-label="Breadcrumb">
+    <!-- Only where it says something the page title does not: a way back up. -->
+    <nav class="crumbs" :class="{ 'crumbs--solo': crumbs.length < 2 }" aria-label="Breadcrumb">
       <template v-for="(crumb, index) in crumbs" :key="`${crumb.label}-${index}`">
         <span v-if="index > 0" class="crumbs__sep" aria-hidden="true">/</span>
         <RouterLink v-if="crumb.to && crumb.to !== route.path" :to="crumb.to" class="crumbs__link">
@@ -282,8 +283,12 @@ async function requestSignOut() {
   font-size: var(--text-sm);
 }
 
+.crumbs--solo {
+  visibility: hidden;
+}
+
 .crumbs__sep {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .crumbs__link {
@@ -292,7 +297,7 @@ async function requestSignOut() {
 }
 
 .crumbs__link:hover {
-  color: var(--color-primary);
+  color: var(--admin-link);
   text-decoration: underline;
 }
 
@@ -316,7 +321,7 @@ async function requestSignOut() {
   background: var(--bg-surface);
   border: var(--border-width-thin) solid var(--border-main);
   border-radius: var(--radius-md);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-size: var(--text-xs);
   cursor: pointer;
   min-width: 250px;
@@ -429,7 +434,7 @@ async function requestSignOut() {
 
 .account__id {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   word-break: break-all;
 }
 

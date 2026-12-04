@@ -24,13 +24,6 @@
 // that renders and does nothing.
 
 /**
- * The eleven the check constraint accepts, which are the eleven
- * src/lib/region.ts can emit. Kept because a RETAILER has a country, even though
- * a product no longer has a market list of its own.
- */
-export const MARKETS = ['RO', 'MD', 'DE', 'AT', 'CH', 'ES', 'FR', 'BE', 'IT', 'GB', 'IE']
-
-/**
  * The seventeen the check constraint accepts. A free-text box here meant any
  * typo became a constraint violation naming a table.
  */
@@ -55,18 +48,4 @@ export const RETAILERS = ['auchan', 'carrefour', 'lidl']
 /** Sentence case for a slug, for a table cell or a select. */
 export function retailerLabel(slug: string): string {
   return slug.charAt(0).toUpperCase() + slug.slice(1)
-}
-
-export const MARKET_NAMES: Record<string, string> = {
-  RO: 'Romania',
-  MD: 'Moldova',
-  DE: 'Germany',
-  AT: 'Austria',
-  CH: 'Switzerland',
-  ES: 'Spain',
-  FR: 'France',
-  BE: 'Belgium',
-  IT: 'Italy',
-  GB: 'United Kingdom',
-  IE: 'Ireland',
 }

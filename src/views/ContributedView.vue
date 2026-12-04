@@ -102,13 +102,13 @@ const error = computed(() => (products.error.value ? describeError(products.erro
 const columns: Column<LocalProductRow>[] = [
   { key: 'select', label: '', width: '4%', minPx: 36 },
   { key: 'name', label: 'Product', width: '19%' },
-  { key: 'maker', label: 'Brand', width: '9%' },
-  { key: 'barcode', label: 'Barcode / GTIN', width: '11%', hideBelow: 1100 },
-  { key: 'scope', label: 'Scope', width: '9%' },
-  { key: 'list_name', label: 'List', width: '9%' },
-  { key: 'contributor_name', label: 'Contributed by', width: '10%', hideBelow: 1400 },
-  { key: 'add_count', label: 'Adds', numeric: true, width: '6%' },
-  { key: 'created_at', label: 'Added', width: '8%', hideBelow: 1100 },
+  { key: 'maker', label: 'Brand', width: '10%' },
+  { key: 'barcode', label: 'Barcode / GTIN', width: '12%', hideBelow: 1100 },
+  // Scope and list in one: a row is either one list's, named here, or everyone's.
+  { key: 'list_name', label: 'Visible to', width: '13%' },
+  { key: 'contributor_name', label: 'Added by', width: '13%', hideBelow: 1400 },
+  { key: 'add_count', label: 'Adds', numeric: true, width: '5%' },
+  { key: 'created_at', label: 'Added', width: '10%', hideBelow: 1100 },
   // Every other column gave up a point or two to pay for this one; the widths
   // are asserted to total 100% in test/designSystem.ts, which is how the first
   // draft of this row was caught at 112.
@@ -116,7 +116,7 @@ const columns: Column<LocalProductRow>[] = [
   // the labelled state before any of this -- 132px at a 1401px window against a
   // 155px need -- so `Remove` was already being clipped there; the three points
   // come off the columns that could best afford one each.
-  { key: 'actions', label: '', width: '15%', align: 'right', minPx: 80 },
+  { key: 'actions', label: '', width: '14%', align: 'right', minPx: 80 },
 ]
 
 const missColumns: Column<CatalogMissRow & { key: string }>[] = [
@@ -265,7 +265,7 @@ const SEGMENTS = [
   <div class="page">
     <PageHeader
       title="Contributed"
-      description="Products a list added itself, and the ones enough lists asked for that everybody now sees them."
+      description="Products that lists added themselves."
       :fetched-at="active.fetchedAt.value"
       :busy="active.fetching.value"
       @refresh="active.refetch()"
@@ -276,23 +276,41 @@ const SEGMENTS = [
     </PageHeader>
 
     <PanelCard flush>
-      <template #actions>
+      <!-- One switch for both halves, so it keeps its place and its focus when
+           the table under it changes. -->
+      <div class="u-toolbar scopebar">
         <SegmentedControl
           :model-value="scope"
           :segments="SEGMENTS"
           aria-label="Which rows"
           @update:model-value="scope = $event as ContributedScope | 'misses'"
         />
-      </template>
+        <FilterBar
+          v-if="onMisses"
+          v-model="missQuery"
+          class="scopebar__filter"
+          :placeholder="`Filter the top ${MISSES_LIMIT} by name or brand`"
+          :busy="misses.fetching.value"
+        />
+        <FilterBar
+          v-else
+          v-model="query"
+          class="scopebar__filter"
+          placeholder="Search name, brand or barcode"
+          :busy="products.fetching.value"
+        >
+          <template #end>
+            <!-- Withheld until it is known rather than shown as a zero, which
+                 would read as "nothing matched" during the first fetch. See the
+                 note in TablePager. -->
+            <span v-if="!countUnknown" class="u-toolbar__count u-num">
+              {{ formatCount(total) }} contributed
+            </span>
+          </template>
+        </FilterBar>
+      </div>
 
       <template v-if="onMisses">
-        <div class="u-toolbar">
-          <FilterBar
-            v-model="missQuery"
-            :placeholder="`Filter the top ${MISSES_LIMIT} by name or brand`"
-            :busy="misses.fetching.value"
-          />
-        </div>
 
         <DataTable
           :columns="missColumns"
@@ -340,23 +358,6 @@ const SEGMENTS = [
         <button type="button" class="u-btn" @click="selection.clear()">Clear</button>
       </div>
 
-      <div class="u-toolbar">
-        <FilterBar
-          v-model="query"
-          placeholder="Search name, brand or barcode"
-          :busy="products.fetching.value"
-        >
-          <template #end>
-            <!-- Withheld until it is known rather than shown as a zero, which
-                 would read as "nothing matched" during the first fetch. See the
-                 note in TablePager. -->
-            <span v-if="!countUnknown" class="u-toolbar__count u-num">
-              {{ formatCount(total) }} contributed
-            </span>
-          </template>
-        </FilterBar>
-      </div>
-
       <DataTable
         :columns="columns"
         :rows="rows"
@@ -366,7 +367,7 @@ const SEGMENTS = [
         export-name="contributed-products"
         :export-all="exportAll"
         empty-title="No contributed products"
-        empty-message="Nothing has been added through add_custom_product() on this database yet."
+        empty-message="No list has added a product of its own on this database yet."
       >
         <template #head-select>
           <input
@@ -396,27 +397,22 @@ const SEGMENTS = [
         </template>
         <!-- List-scoped or global, which is the whole point of the page:
              a promoted row is one everybody can see. -->
-        <template #cell-scope="{ row }">
-          <StatusPill
-            :tone="row.list_id ? 'idle' : 'good'"
-            :label="row.list_id ? 'List' : 'Promoted'"
-            :dot="false"
-            :title="
-              row.list_id
-                ? 'Visible only to the contributing list'
-                : 'Global in this database: three distinct lists asked for it'
-            "
-          />
-        </template>
         <template #cell-list_name="{ row }">
           <RouterLink
             v-if="row.list_id"
             :to="`/lists/${row.list_id}`"
             class="u-link u-truncate"
+            :title="`Visible only to ${row.list_name || 'the contributing list'}`"
           >
             {{ row.list_name || 'Unknown' }}
           </RouterLink>
-          <span v-else class="u-muted">--</span>
+          <StatusPill
+            v-else
+            tone="good"
+            label="Everyone"
+            :dot="false"
+            title="Promoted: three distinct lists asked for it"
+          />
         </template>
         <!-- The trail back to an account. A row worth removing is usually a row
              whose author is worth looking at. -->
@@ -517,3 +513,17 @@ const SEGMENTS = [
   </div>
 </template>
 
+
+<style scoped>
+.scopebar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.scopebar__filter {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+</style>
