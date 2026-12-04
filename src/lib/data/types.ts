@@ -169,6 +169,8 @@ export interface OverviewWindow {
 
 export interface OverviewPayload {
   generated_at: string
+  /** When the totals and distributions were counted; earlier than generated_at on a large database. */
+  totals_at?: string
   since: string
   totals: OverviewTotals
   window: OverviewWindow

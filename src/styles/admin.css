@@ -618,20 +618,18 @@ a.u-truncate {
   filter: brightness(0.94);
 }
 
-/* A button repeated on twenty-five rows drops its box: fifty outlined rectangles,
- * half of them red, were the loudest thing on every table. The word stays, the
- * box and the danger tint arrive with the pointer or the keyboard. */
+/* A button repeated on every row keeps a box, so it reads as a button, in the
+ * neutral ink: the danger tint arrives with the pointer or the keyboard, or half
+ * of every table would be red. */
 .table td .u-btn:not(.u-btn--primary) {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border-color: var(--border-dark);
+  color: var(--text-primary);
 }
 
 .table td .u-btn:not(.u-btn--primary):hover:not(:disabled),
 .table td .u-btn:not(.u-btn--primary):focus-visible {
-  background: var(--bg-surface);
-  border-color: var(--border-main);
-  color: var(--text-primary);
+  background: var(--bg-main);
 }
 
 .table td .u-btn.u-btn--danger:hover:not(:disabled),

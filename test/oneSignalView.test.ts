@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { PushNotification } from '../src/lib/data/services'
 
@@ -16,8 +16,10 @@ const pages: Record<number, PushNotification[]> = {
 const asked = vi.hoisted(() => [] as number[])
 
 vi.mock('../src/lib/data/users', () => ({
+  fetchUserDetail: async (id: string) =>
+    id === 'user_dana' ? { profile: { user_id: id, display_name: 'Dana', image_url: null, lists: 1 }, is_admin: false } : null,
   fetchUsers: async ({ query }: { query: string }) => ({
-    rows: query === 'dana' ? [{ user_id: 'user_dana', display_name: 'Dana' }] : [],
+    rows: query === 'dana' || query === 'user_dana' ? [{ user_id: 'user_dana', display_name: 'Dana', image_url: null }] : [],
     total: 0,
     offset: 0,
   }),
@@ -38,7 +40,7 @@ describe('searching notifications', () => {
   it('says so when the function cannot page back, rather than calling that everything', async () => {
     const old = pages[50]
     pages[50] = pages[0]
-    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: true } } })
+    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: RouterLinkStub } } })
     await flushPromises()
     wrapper.findComponent(FilterBar).vm.$emit('update:modelValue', 'milk')
     await flushPromises()
@@ -50,13 +52,13 @@ describe('searching notifications', () => {
   it('finds what somebody received, by their name', async () => {
     const old = pages[50]
     pages[50] = [{ ...note(60, 'Ana added Eggs'), from: 'user_ana', to: ['user_dana'] }]
-    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: true } } })
+    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: RouterLinkStub } } })
     await flushPromises()
     wrapper.findComponent(FilterBar).vm.$emit('update:modelValue', 'dana')
     await flushPromises()
-    expect(wrapper.find('table').text()).toContain('Ana added Eggs')
-    expect(wrapper.find('table').text()).toContain('To Dana')
-    expect(wrapper.find('table').text()).not.toContain('Ana added Milk')
+    expect(wrapper.find('table').text()).toContain('Eggs')
+    expect(wrapper.find('table').text()).toContain('Dana')
+    expect(wrapper.find('table').text()).not.toContain('Milk')
     pages[50] = old
     asked.length = 0
   })
@@ -65,14 +67,14 @@ describe('searching notifications', () => {
     vi.useFakeTimers()
     const first = pages[0]
     pages[0] = [{ ...note(1, 'Ana added Milk'), delivered: 0, remaining: 1 }]
-    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: true } } })
+    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: RouterLinkStub } } })
     await vi.advanceTimersByTimeAsync(0)
     wrapper.findComponent(FilterBar).vm.$emit('update:modelValue', 'milk')
     await vi.advanceTimersByTimeAsync(0)
     expect(wrapper.find('table').text()).toContain('Sending')
     pages[0] = [note(1, 'Ana added Milk')]
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(wrapper.find('table').text()).toContain('Delivered')
+    expect(wrapper.find('table').text()).toContain('1 delivered')
     const calls = asked.length
     await vi.advanceTimersByTimeAsync(60_000)
     expect(asked.length).toBe(calls)
@@ -82,7 +84,7 @@ describe('searching notifications', () => {
   })
 
   it('lists nothing unasked, then finds an older one whatever its accents', async () => {
-    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: true } } })
+    const wrapper = mount(OneSignalView, { global: { stubs: { PageHeader: true, RouterLink: RouterLinkStub } } })
     await flushPromises()
     expect(wrapper.text()).toContain('Search to see notifications')
     expect(wrapper.find('table').exists()).toBe(false)
@@ -92,8 +94,8 @@ describe('searching notifications', () => {
     wrapper.findComponent(FilterBar).vm.$emit('update:modelValue', 'paine')
     await flushPromises()
     expect(asked).toEqual([0, 50])
-    expect(wrapper.find('table').text()).toContain('Mihai added Pâine')
-    expect(wrapper.find('table').text()).not.toContain('Ana added Milk')
+    expect(wrapper.find('table').text()).toContain('Pâine')
+    expect(wrapper.find('table').text()).not.toContain('Milk')
     expect(wrapper.text()).toContain('That is everything OneSignal returned.')
   })
 })

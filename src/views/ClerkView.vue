@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader.vue'
 import PanelCard from '../components/PanelCard.vue'
 import DataTable from '../components/DataTable.vue'
 import StateBlock from '../components/StateBlock.vue'
+import StatTile from '../components/StatTile.vue'
 import FilterBar from '../components/FilterBar.vue'
 import ClerkAccountActions from '../components/ClerkAccountActions.vue'
 import { banState } from '../lib/banAccount'
@@ -84,6 +85,12 @@ const asUser = (row: unknown) => row as ClerkUser
     </PanelCard>
 
     <template v-else>
+      <div class="u-band">
+        <div><StatTile label="Accounts" :value="summary.data.value?.total ?? null" :loading="summary.loading.value" /></div>
+        <div><StatTile label="New in 7 days" :value="summary.data.value?.newWeek ?? null" :loading="summary.loading.value" /></div>
+        <div><StatTile label="Active in 7 days" :value="summary.data.value?.activeWeek ?? null" :loading="summary.loading.value" /></div>
+      </div>
+
       <PanelCard flush>
         <div class="u-toolbar">
           <FilterBar v-model="query" placeholder="Search by email or name" :busy="search.fetching.value" />

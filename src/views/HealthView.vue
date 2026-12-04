@@ -308,6 +308,16 @@ const errorEvents = computed(
   () => (digest.data.value ?? []).filter((row) => severityOf(row.kind) === 'error').reduce((sum, r) => sum + r.events, 0),
 )
 
+// The counters say who is filling a bucket now; the audit trail says how often
+// somebody actually ran into a limit, over the range the events are read for.
+const limitNote = computed(() => {
+  const base = 'Buckets filling now.'
+  if (!digest.data.value) return base
+  const hit = digest.data.value.find((row) => row.kind === 'rate_limited')?.events ?? 0
+  const times = hit === 0 ? 'Nobody' : hit === 1 ? 'Once, somebody' : `${formatCount(hit)} times somebody`
+  return `${base} ${times} hit a limit since ${formatDateTime(sinceIso(range.value))}.`
+})
+
 const slowest = computed(() => {
   const list = (probes.data.value ?? []).filter((p) => p.latencyMs !== null)
   return list.length ? Math.max(...list.map((p) => p.latencyMs ?? 0)) : null
@@ -604,7 +614,7 @@ const allClear = computed(() =>
       <div class="span-7">
         <PanelCard
           title="Rate limit counters"
-          note="Buckets currently filling. Anything near its ceiling is someone being throttled, or a limit set too low."
+          :note="limitNote"
           :busy="refreshing(limits)"
           flush
           fill
