@@ -102,6 +102,9 @@ export interface PostHogActivity {
 export interface ClerkSummary {
   total: number
   recent: ClerkUser[]
+  /** Both absent when Clerk refused the counts, or the function predates them. */
+  newWeek?: number
+  activeWeek?: number
 }
 
 // Where each service's own dashboard lives, for the "Open in" button on its page.

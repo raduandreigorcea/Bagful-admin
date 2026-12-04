@@ -10,6 +10,11 @@ import StatusPill from '../components/StatusPill.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import FilterBar from '../components/FilterBar.vue'
 import LineChart from '../components/LineChart.vue'
+import UserChip from '../components/UserChip.vue'
+import UserAvatar from '../components/UserAvatar.vue'
+import UserId from '../components/UserId.vue'
+import HoverCard from '../components/HoverCard.vue'
+import { loadUserCard } from '../lib/data/userCard'
 import TablePager from '../components/TablePager.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { useQuery, describeError } from '../lib/useQuery'
@@ -165,9 +170,16 @@ onUnmounted(() => {
 /** Lower case, without diacritics: "paine" finds "Pâine". */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+interface Person {
+  name: string
+  src: string | null
+}
+const person = (row: { user_id: string; display_name: string; image_url: string | null }): [string, Person] =>
+  [row.user_id, { name: row.display_name || row.user_id, src: row.image_url }]
+
 // A name is not in a notification's recipients, only ids are, so what was typed
 // is looked up among the people here first. The sender is also in the text.
-const people = shallowRef(new Map<string, string>())
+const people = shallowRef(new Map<string, Person>())
 const peopleError = ref('')
 let lookup = new AbortController()
 watch(query, async (typed) => {
@@ -180,20 +192,16 @@ watch(query, async (typed) => {
   if (term.length < 2) return
   try {
     const { rows } = await fetchUsers({ query: term, sort: 'display_name', dir: 'asc', limit: 25 }, signal)
-    if (!signal.aborted) people.value = new Map(rows.map((row) => [row.user_id, row.display_name || row.user_id]))
+    if (!signal.aborted) people.value = new Map(rows.map(person))
   } catch (caught) {
     if (!signal.aborted) peopleError.value = describeError(caught as Error).detail
   }
 })
 onUnmounted(() => lookup.abort())
 
-/** How a row involves somebody who matches what was typed. */
-function involves(row: PushNotification): string {
-  const names = (ids: string[]) => ids.flatMap((id) => people.value.get(id) ?? [])
-  const from = names(row.from ? [row.from] : [])
-  const to = names(row.to ?? [])
-  return [from.length ? `From ${from[0]}` : '', to.length ? `To ${to.join(', ')}` : ''].filter(Boolean).join(' · ')
-}
+/** Whether somebody who matches what was typed sent or received it. */
+const involves = (row: PushNotification) =>
+  [row.from, ...(row.to ?? [])].some((id) => id !== undefined && people.value.has(id))
 const noRecipients = computed(
   () => people.value.size > 0 && all.value.length > 0 && !all.value.some((row) => row.to),
 )
@@ -206,7 +214,7 @@ const matches = computed(() => {
       if (!(row.errored > 0 || (row.delivered === 0 && row.remaining === 0 && !row.canceled))) return false
     } else if (scope.value !== 'all' && pushKind(row.text) !== scope.value) return false
     const text = fold(row.text)
-    return words.every((word) => text.includes(word)) || involves(row) !== ''
+    return words.every((word) => text.includes(word)) || involves(row)
   })
 })
 const offset = ref(0)
@@ -268,12 +276,49 @@ const charts = computed(() => [
   { title: 'Deliveries per day', series: deliverySeries.value },
 ])
 
+// The ids on the rows shown, turned into people. loadUserCard remembers each,
+// so a face and the card behind it are one request.
+/** Faces shown in To before the rest are counted. */
+const FACES = 4
+const known = shallowRef(new Map<string, Person>())
+function resolve(ids: (string | undefined)[]) {
+  for (const id of ids) {
+    if (!id || known.value.has(id)) continue
+    // A failure leaves the initial of an unknown; the next search asks again.
+    loadUserCard(id).then(
+      (card) => {
+        if (card) known.value = new Map(known.value).set(id, { name: card.name, src: card.imageUrl })
+      },
+      () => {},
+    )
+  }
+}
+watch(rows, (shown) => resolve(shown.flatMap((row) => [row.from, ...recipients(row).slice(0, FACES)])))
+const who = (id: string) => people.value.get(id) ?? known.value.get(id)
+
+/** The recipients, whoever was searched for first. */
+const recipients = (row: PushNotification) =>
+  [...(row.to ?? [])].sort((a, b) => Number(people.value.has(b)) - Number(people.value.has(a)))
+
+/** "Ana added Milk" in two parts, so the sender has a column and the rest has room. */
+function parts(row: PushNotification): { sender: string; what: string } {
+  const kind = pushKind(row.text)
+  const at = kind === 'added' || kind === 'bought' ? row.text.indexOf(` ${kind} `) : -1
+  if (at === -1) return { sender: kind === 'test' ? 'Dashboard' : '', what: row.text || '(no text)' }
+  return { sender: row.text.slice(0, at), what: row.text.slice(at + kind!.length + 2) }
+}
+
+/** The delivered pill says to how many, which was a column of its own. */
+const outcomes = (row: PushNotification) =>
+  pushStates(row).map((state) => (state.label === 'Delivered' ? { ...state, label: `${formatCount(row.delivered)} delivered` } : state))
+
 const columns: Column<PushNotification>[] = [
-  { key: 'kind', label: 'Type', width: '12%' },
-  { key: 'text', label: 'Notification', width: '36%' },
-  { key: 'at', label: 'Sent', width: '15%' },
-  { key: 'delivered', label: 'Delivered', numeric: true, width: '12%' },
-  { key: 'status', label: 'Status', width: '25%', title: 'Per device, as OneSignal counts them. Hover a pill for what it means.' },
+  { key: 'kind', label: 'Type', width: '10%' },
+  { key: 'from', label: 'From', width: '15%' },
+  { key: 'text', label: 'What', width: '26%' },
+  { key: 'to', label: 'To', width: '16%' },
+  { key: 'at', label: 'Sent', width: '11%' },
+  { key: 'status', label: 'Delivery', width: '22%', title: 'Per device, as OneSignal counts them. Hover a pill for what it means.' },
 ]
 
 // Not green: Delivered is green, and a type pill the same colour as a state pill
@@ -442,20 +487,54 @@ async function sendTest() {
               :label="KINDS[pushKind(asRow(row).text)!].label"
             />
           </template>
+          <template #cell-from="{ row }">
+            <UserChip
+              v-if="asRow(row).from"
+              :id="asRow(row).from"
+              :name="who(asRow(row).from!)?.name ?? parts(asRow(row)).sender"
+              :src="who(asRow(row).from!)?.src"
+              :size="20"
+            />
+            <span v-else class="u-truncate">{{ parts(asRow(row)).sender || '--' }}</span>
+          </template>
           <template #cell-text="{ row }">
-            <span class="u-truncate push__text" :title="asRow(row).text">{{ asRow(row).text || '(no text)' }}</span>
-            <span v-if="involves(asRow(row))" class="u-truncate push__who" :title="involves(asRow(row))">
-              {{ involves(asRow(row)) }}
+            <span class="push__text" :title="asRow(row).text">{{ parts(asRow(row)).what }}</span>
+          </template>
+          <template #cell-to="{ row }">
+            <span v-if="recipients(asRow(row)).length" class="stack">
+              <!-- Each face opens the card for that person: name, lists, id, profile. -->
+              <span v-for="id in recipients(asRow(row)).slice(0, FACES)" :key="id" class="stack__face">
+                <UserId :id="id">
+                  <UserAvatar :id="id" :src="who(id)?.src" :name="who(id)?.name" :size="26" />
+                  <span class="u-sr">{{ who(id)?.name ?? id }}</span>
+                </UserId>
+              </span>
+              <HoverCard
+                v-if="recipients(asRow(row)).length > FACES"
+                class="stack__more"
+                interactive
+                @open="resolve(recipients(asRow(row)))"
+              >
+                +{{ recipients(asRow(row)).length - FACES }}
+                <template #card>
+                  <ul class="stack__list">
+                    <li v-for="id in recipients(asRow(row)).slice(FACES)" :key="id">
+                      <UserChip :id="id" :name="who(id)?.name" :src="who(id)?.src" :size="20" />
+                      <span class="stack__id u-mono">{{ id }}</span>
+                    </li>
+                  </ul>
+                </template>
+              </HoverCard>
             </span>
+            <span v-else class="u-muted" title="Sent before notifications recorded who received them">--</span>
           </template>
           <template #cell-at="{ row }">
             <time v-if="asRow(row).at" :title="formatDateTime(asRow(row).at)">{{ formatRelative(asRow(row).at) }}</time>
           </template>
-          <template #cell-delivered="{ row }">{{ formatCount(asRow(row).delivered) }}</template>
           <template #cell-status="{ row }">
             <span class="push__states">
               <StatusPill
-                v-for="state in pushStates(asRow(row))"
+                v-for="state in outcomes(asRow(row))"
                 :key="state.label"
                 :tone="state.tone"
                 :label="state.label"
@@ -551,10 +630,55 @@ async function sendTest() {
   color: var(--text-secondary);
 }
 
-.push__who {
+/* Faces overlapped, each ringed in the row's surface so they stay apart. */
+.stack {
+  display: flex;
+  align-items: center;
+  padding-left: 2px;
+}
+
+.stack__face {
+  display: inline-flex;
+  border: 2px solid var(--bg-surface);
+  border-radius: var(--radius-pill);
+}
+
+.stack__face + .stack__face {
+  margin-left: -8px;
+}
+
+.stack__face:hover,
+.stack__face:focus-within {
+  position: relative;
+  z-index: 1;
+}
+
+.stack__face :deep(.hover) {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.stack__more {
+  margin-left: var(--space-1-5);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.stack__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack__id {
   display: block;
   font-size: var(--text-2xs);
-  color: var(--text-secondary);
+  color: var(--admin-text-faint);
+  word-break: break-all;
 }
 
 .os__note {
@@ -597,8 +721,13 @@ async function sendTest() {
   color: var(--admin-text-faint);
 }
 
+/* Two lines, then cut: a product name is the point of the row. */
 .push__text {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   color: var(--text-primary);
 }
 

@@ -24,7 +24,7 @@ import { fetchPostHogActivity, fetchVersionSpread, recentCount } from '../lib/da
 import { catalogConfigured, fetchCatalogStats } from '../lib/data/catalog'
 import { countryName } from '../lib/data/scrapers'
 import { DEFAULT_RANGE, TIME_RANGES, bucketLabel, resolveRange } from '../lib/timeRange'
-import { formatCompact, formatCount } from '../lib/format'
+import { formatCompact, formatCount, formatRelative } from '../lib/format'
 
 // The landing screen. Totals that ignore the range, a window that respects it,
 // and the shape of activity over time.
@@ -76,6 +76,12 @@ const sparks = computed(() => ({
   actives: buckets.value.map((b) => b.active_users),
   joins: buckets.value.map((b) => b.members_joined),
 }))
+
+// A large database serves totals from a snapshot; say how old when it does.
+const countedEarlier = computed(() => {
+  const data = overview.data.value
+  return data?.totals_at && data.totals_at !== data.generated_at ? formatRelative(data.totals_at) : ''
+})
 
 // Allowed to fail, like the searches: where PostHog is not connected the card says so.
 const versionSpread = useQuery((signal) => fetchVersionSpread(signal))
@@ -276,6 +282,8 @@ const overviewError = computed(() => describeError(overview.error.value))
                 </div>
               </dl>
 
+              <p v-if="countedEarlier" class="system__counted">Totals counted {{ countedEarlier }}.</p>
+
               <RouterLink to="/health" class="system__link">Open System Health</RouterLink>
             </div>
           </PanelCard>
@@ -346,6 +354,12 @@ const overviewError = computed(() => describeError(overview.error.value))
 </template>
 
 <style scoped>
+.system__counted {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--text-secondary);
+}
+
 /* A cell that would sit alone on its row once the grid goes two across takes
    the whole of it, rather than leaving a hole beside it. */
 @media (max-width: 1100px) {
