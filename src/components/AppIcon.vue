@@ -42,7 +42,7 @@ const ICONS: Record<string, string> = Object.fromEntries(
   ]),
 )
 
-export type IconName = string
+type IconName = string
 
 const props = defineProps({
   name: { type: String as PropType<IconName>, required: true },

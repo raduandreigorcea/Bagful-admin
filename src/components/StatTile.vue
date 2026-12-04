@@ -19,7 +19,7 @@ const props = defineProps({
    * compact form; `bytes` is a size and gets 12.5 MB, because 13.1M bytes is a
    * quantity nobody thinks in.
    */
-  format: { type: String as PropType<'count' | 'bytes'>, default: 'count' },
+  format: { type: String as PropType<'count' | 'bytes' | 'ms'>, default: 'count' },
   /** Under the number: what it counts, or a caveat about how it is derived. */
   hint: { type: String, default: '' },
   delta: { type: Object as PropType<Delta | null>, default: null },
@@ -36,6 +36,7 @@ const props = defineProps({
 
 const display = computed(() => {
   if (props.value === null) return '--'
+  if (props.format === 'ms') return `${formatCount(props.value)} ms`
   return props.format === 'bytes' ? formatBytes(props.value) : formatCompact(props.value)
 })
 const exact = computed(() => {
@@ -133,10 +134,8 @@ const deltaTone = computed(() => {
 }
 
 .tile__label {
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-bold);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caption);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -184,8 +183,10 @@ const deltaTone = computed(() => {
 }
 
 .tile__spark {
-  width: 92px;
-  flex: none;
+  /* Gives way on a narrow tile instead of running out past its edge. */
+  flex: 0 1 92px;
+  min-width: 0;
+  margin-right: var(--space-1);
   margin-bottom: var(--tile-lift);
 }
 
@@ -217,14 +218,14 @@ const deltaTone = computed(() => {
 .tile__delta--flat { color: var(--text-disabled); }
 
 .tile__ratio {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-weight: var(--weight-regular);
 }
 
 .tile__hint {
   margin: 0;
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   line-height: var(--leading-snug);
   /* Two lines at most, then an ellipsis, so a long hint cannot make one tile
      taller than its row. The whole text is on the title. */
@@ -252,7 +253,7 @@ const deltaTone = computed(() => {
 .tile__nodata {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   line-height: 1.4;
 }
 

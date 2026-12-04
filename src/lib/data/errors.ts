@@ -22,7 +22,7 @@ export interface QueryFailure {
   hint?: string | null
 }
 
-export interface WrappedQueryError extends Error {
+interface WrappedQueryError extends Error {
   code?: string
   details?: string
   hint?: string

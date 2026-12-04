@@ -55,14 +55,14 @@ const columns: Column<AdminUserRow>[] = [
   // They sum to 100 because fixed layout scales the whole set down when they do
   // not, which once made a column overflow while claiming a share of a set that
   // added up to 105.
-  { key: 'display_name', label: 'Account', sortable: true, width: '20%' },
-  { key: 'user_id', label: 'Clerk id', width: '10%', hideBelow: 1400 },
-  { key: 'push', label: 'Notifications', width: '14%', title: 'From OneSignal: whether this person has a device subscribed to push.' },
-  { key: 'devices', label: 'Devices', width: '14%', hideBelow: 1100 },
-  { key: 'version', label: 'Version', width: '8%', hideBelow: 1100, title: 'From OneSignal: the app version on their subscribed devices. Where there is none, the last version PostHog saw in the past 30 days.' },
-  { key: 'telemetry', label: 'Telemetry', width: '10%', hideBelow: 1100, title: 'From PostHog: On when this person recorded a session in the last 30 days (Session replay is on in their Settings). Off can also mean the app has not been opened since.' },
-  { key: 'first_seen', label: 'First seen', sortable: true, width: '10%', hideBelow: 1100 },
-  { key: 'last_active', label: 'Last active', sortable: true, width: '14%' },
+  { key: 'display_name', label: 'Account', sortable: true, width: '21%', minPx: 200 },
+  { key: 'user_id', label: 'Clerk id', width: '12%', hideBelow: 1400 },
+  { key: 'push', label: 'Notifications', width: '12%', title: 'From OneSignal: whether this person has a device subscribed to push.' },
+  { key: 'devices', label: 'Devices', width: '15%', hideBelow: 1100 },
+  { key: 'version', label: 'Version', width: '10%', hideBelow: 1100, title: 'From OneSignal: the app version on their subscribed devices. Where there is none, the last version PostHog saw in the past 30 days.' },
+  { key: 'telemetry', label: 'Telemetry', width: '9%', hideBelow: 1100, title: 'From PostHog: On when this person recorded a session in the last 30 days (Session replay is on in their Settings). Off can also mean the app has not been opened since.' },
+  { key: 'first_seen', label: 'First seen', sortable: true, width: '10%', hideBelow: 1100, title: 'Derived, not recorded: nothing logs a signup' },
+  { key: 'last_active', label: 'Last active', sortable: true, width: '11%', minPx: 110, title: 'Derived, not recorded: nothing logs a session' },
 ]
 
 const rows = computed(() => users.data.value?.rows ?? [])
@@ -116,9 +116,8 @@ function open(row: AdminUserRow) {
 /** Inactive for longer than this reads as dormant rather than quiet. */
 const DORMANT_DAYS = 30
 
-function activityTone(lastActive: string): 'good' | 'idle' {
-  const days = (Date.now() - new Date(lastActive).getTime()) / 86_400_000
-  return days <= DORMANT_DAYS ? 'good' : 'idle'
+function dormant(lastActive: string): boolean {
+  return (Date.now() - new Date(lastActive).getTime()) / 86_400_000 > DORMANT_DAYS
 }
 </script>
 
@@ -126,7 +125,7 @@ function activityTone(lastActive: string): 'good' | 'idle' {
   <div class="page">
     <PageHeader
       title="Users"
-      :description="`Every profile on this database, and whether each person can be sent a notification. First seen and last active are derived rather than recorded: nothing logs a signup or a session.${pushNote ? ` ${pushNote}` : ''}`"
+      :description="pushNote || 'Every profile on this database.'"
       :fetched-at="users.fetchedAt.value"
       :busy="users.fetching.value"
       @refresh="users.refetch"
@@ -224,10 +223,9 @@ function activityTone(lastActive: string): 'good' | 'idle' {
 
         <template #cell-last_active="{ row }">
           <span class="last" :title="formatDateTime(String(row.last_active))">
-            <StatusPill
-              :tone="activityTone(String(row.last_active))"
-              :label="formatRelative(String(row.last_active))"
-            />
+            <span :class="{ 'u-muted': dormant(String(row.last_active)) }">
+              {{ formatRelative(String(row.last_active)) }}
+            </span>
           </span>
         </template>
       </DataTable>

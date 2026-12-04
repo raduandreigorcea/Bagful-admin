@@ -6,6 +6,7 @@ import DataTable from '../components/DataTable.vue'
 import StateBlock from '../components/StateBlock.vue'
 import StatusPill from '../components/StatusPill.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
+import UserId from '../components/UserId.vue'
 import { useQuery, describeError } from '../lib/useQuery'
 import {
   fetchSentryFeedback,
@@ -84,20 +85,20 @@ function statusOf(status: string) {
 }
 
 const issueColumns: Column<SentryIssue>[] = [
-  { key: 'title', label: 'Error', width: '42%' },
+  { key: 'title', label: 'Error', width: '40%' },
   { key: 'level', label: 'Level', width: '10%', hideBelow: 1100 },
   { key: 'events', label: 'Events', numeric: true, width: '10%' },
   { key: 'users', label: 'People', numeric: true, width: '10%' },
   { key: 'lastSeen', label: 'Last seen', width: '14%' },
-  { key: 'actions', label: '', width: '14%' },
+  { key: 'actions', label: '', width: '16%' },
 ]
 
 const feedbackColumns: Column<SentryFeedback>[] = [
-  { key: 'message', label: 'What they wrote', width: '42%' },
+  { key: 'message', label: 'What they wrote', width: '40%' },
   { key: 'name', label: 'From', width: '20%' },
   { key: 'status', label: 'Status', width: '12%' },
   { key: 'at', label: 'Sent', width: '12%' },
-  { key: 'actions', label: '', width: '14%' },
+  { key: 'actions', label: '', width: '16%' },
 ]
 
 const asIssue = (row: unknown) => row as SentryIssue
@@ -133,7 +134,7 @@ async function setStatus(id: string, action: IssueAction) {
     <PageHeader
       :dashboard="DASHBOARDS.sentry"
       title="Sentry"
-      description="Errors the app reported and feedback people sent from it. Every link opens the issue in Sentry."
+      description="App errors and user feedback."
       :fetched-at="current.fetchedAt.value"
       :busy="current.fetching.value"
       @refresh="refresh"
@@ -218,7 +219,10 @@ async function setStatus(id: string, action: IssueAction) {
         </template>
         <template #cell-name="{ row }">
           <span class="svc__from">
-            <span class="u-truncate">{{ asFeedback(row).name || 'Anonymous' }}</span>
+            <!-- The app files feedback under the sender's Clerk id (lib/errorReporting), so
+                 an id is a person: hovering it says who. -->
+            <UserId v-if="asFeedback(row).name?.startsWith('user_')" :id="asFeedback(row).name!" />
+            <span v-else class="u-truncate">{{ asFeedback(row).name || 'Anonymous' }}</span>
             <span v-if="asFeedback(row).email" class="svc__sub u-truncate">{{ asFeedback(row).email }}</span>
           </span>
         </template>
@@ -278,6 +282,14 @@ async function setStatus(id: string, action: IssueAction) {
   font-size: var(--text-sm);
 }
 
+/* Side by side where they fit, one under the other where they do not. */
+.svc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
 .svc__link {
   display: flex;
   flex-direction: column;
@@ -288,7 +300,7 @@ async function setStatus(id: string, action: IssueAction) {
 
 .svc__link:hover .svc__title,
 .svc__link:hover .svc__message {
-  color: var(--color-primary);
+  color: var(--admin-link);
   text-decoration: underline;
 }
 

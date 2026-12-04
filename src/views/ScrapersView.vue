@@ -9,6 +9,7 @@ import StateBlock from '../components/StateBlock.vue'
 import StatusPill from '../components/StatusPill.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import DataTable from '../components/DataTable.vue'
+import TablePager from '../components/TablePager.vue'
 import { useQuery, describeError } from '../lib/useQuery'
 import { catalogConfigured, fetchCatalogStats } from '../lib/data/catalog'
 import {
@@ -204,6 +205,31 @@ onBeforeUnmount(() => rowObserver?.disconnect())
 
 const split = computed(() => splitCards(shown.value, fits.value))
 
+// The history is a night per shop for weeks, nearly all of it "Completed". The
+// ones worth opening are one click away, and the rest comes a page at a time.
+const HISTORY_PAGE = 25
+const only = ref<'all' | 'problems'>('all')
+const offset = ref(0)
+const problems = computed(() =>
+  split.value.history.filter((run) => ['bad', 'warn'].includes(runPill(run, now.value).tone)),
+)
+const onlySegments = computed<Segment[]>(() => [
+  { value: 'all', label: 'All' },
+  { value: 'problems', label: `Problems (${problems.value.length})` },
+])
+const historyRows = computed(() => (only.value === 'problems' ? problems.value : split.value.history))
+const pageRows = computed(() => historyRows.value.slice(offset.value, offset.value + HISTORY_PAGE))
+watch([only, country], () => {
+  offset.value = 0
+})
+// A poll or a narrower card row can shorten the history under the current page.
+watch(
+  () => historyRows.value.length,
+  (length) => {
+    if (offset.value >= length) offset.value = Math.max(0, Math.floor((length - 1) / HISTORY_PAGE) * HISTORY_PAGE)
+  },
+)
+
 // Everything a card needs, worked out once per refresh rather than per binding.
 const shops = computed(() =>
   split.value.cards.map((run) => {
@@ -299,6 +325,10 @@ watch(
     const id = focusRun.value
     if (!id || id === scrolledTo || !runs.data.value) return
     await nextTick()
+    // A linked run further down the history is on a later page: turn to it.
+    const at = historyRows.value.findIndex((run) => String(run.id) === id)
+    if (at >= 0) offset.value = Math.floor(at / HISTORY_PAGE) * HISTORY_PAGE
+    await nextTick()
     const target =
       document.getElementById(`run-${id}`) ?? document.querySelector<HTMLElement>('.table__row--selected')
     if (!target) return
@@ -319,16 +349,16 @@ watch(
 // `minPx` on the sentence is what stops the survivors crushing it in turn: past
 // that the panel scrolls, it does not squeeze.
 const columns: Column<ScrapeRunRow>[] = [
-  { key: 'shopName', label: 'Shop', width: '11%' },
-  { key: 'country', label: 'Country', width: '6%' },
+  { key: 'shopName', label: 'Shop', width: '10%' },
+  { key: 'country', label: 'Country', width: '7%' },
   { key: 'status', label: 'Result', width: '11%' },
-  { key: 'started_at', label: 'Started', width: '14%' },
+  { key: 'started_at', label: 'Started', width: '16%', minPx: 150 },
   { key: 'duration', label: 'Took', numeric: true, width: '9%', hideBelow: 1100 },
   { key: 'products_found', label: 'Read', numeric: true, width: '8%' },
   { key: 'products_created', label: 'New', numeric: true, width: '6%', hideBelow: 1100 },
   { key: 'marked_unavailable', label: 'Marked gone', numeric: true, width: '9%', hideBelow: 1400 },
   { key: 'removed', label: 'Removed', numeric: true, width: '8%', hideBelow: 1400 },
-  { key: 'error', label: 'What it said', width: '18%', minPx: 160 },
+  { key: 'error', label: 'What it said', width: '16%', minPx: 160 },
 ]
 
 function asRun(row: unknown): ScrapeRunRow {
@@ -340,7 +370,7 @@ function asRun(row: unknown): ScrapeRunRow {
   <div class="page">
     <PageHeader
       title="Scrapers"
-      description="The nightly runs that read each shop into the catalog. While this page is open it checks again every 30 seconds."
+      description="Nightly shop runs, checked every 30 s."
       :fetched-at="runs.fetchedAt.value"
       :busy="runs.fetching.value || stats.fetching.value"
       @refresh="refresh"
@@ -425,16 +455,19 @@ function asRun(row: unknown): ScrapeRunRow {
       </div>
 
       <PanelCard title="History" :note="`Older runs, newest first, from the last ${RUN_HISTORY_LIMIT}.`" :busy="polling" flush>
+        <template #actions>
+          <SegmentedControl v-model="only" :segments="onlySegments" aria-label="Which runs" />
+        </template>
         <DataTable
           :columns="columns"
-          :rows="split.history"
+          :rows="pageRows"
           :selected-key="focusRun"
           row-key="id"
           clickable
           @select="(row: unknown) => router.push(`/scrapers/${asRun(row).id}`)"
           :loading="runs.loading.value"
           :error="loadError"
-          empty-title="Nothing older than the cards"
+          :empty-title="only === 'problems' ? 'No problems in the history' : 'Nothing older than the cards'"
         >
           <template #cell-shopName="{ row }">
             <span class="history__shop">{{ asRun(row).shopName }}</span>
@@ -443,10 +476,13 @@ function asRun(row: unknown): ScrapeRunRow {
             <CountryCode :code="asRun(row).country" :note="countryNote(asRun(row).country)" />
           </template>
           <template #cell-status="{ row }">
-            <StatusPill v-bind="runPill(asRun(row), now)" />
+            <span v-if="runPill(asRun(row), now).tone === 'good'" class="history__fine">
+              {{ runPill(asRun(row), now).label }}
+            </span>
+            <StatusPill v-else v-bind="runPill(asRun(row), now)" />
           </template>
           <template #cell-started_at="{ row }">
-            <span :title="formatRelative(asRun(row).started_at, now)">{{ formatDateTime(asRun(row).started_at) }}</span>
+            <span class="history__when" :title="formatRelative(asRun(row).started_at, now)">{{ formatDateTime(asRun(row).started_at) }}</span>
           </template>
           <template #cell-duration="{ row }">
             {{ formatRunDuration(runDurationMs(asRun(row), now)) }}
@@ -467,6 +503,14 @@ function asRun(row: unknown): ScrapeRunRow {
             <span class="history__why" :title="runMessage(asRun(row)) ?? ''">{{ runMessage(asRun(row)) ?? '' }}</span>
           </template>
         </DataTable>
+        <template v-if="historyRows.length > HISTORY_PAGE" #footer>
+          <TablePager
+            :total="historyRows.length"
+            :offset="offset"
+            :limit="HISTORY_PAGE"
+            @go="(next: number) => (offset = next)"
+          />
+        </template>
       </PanelCard>
     </template>
   </div>
@@ -536,7 +580,15 @@ function asRun(row: unknown): ScrapeRunRow {
 
 .totals__when {
   margin-left: auto;
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
+}
+
+.history__fine {
+  color: var(--text-secondary);
+}
+
+.history__when {
+  white-space: nowrap;
 }
 
 .history__shop {

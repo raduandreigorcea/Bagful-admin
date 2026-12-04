@@ -164,6 +164,11 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
+// So two tabs of the dashboard can be told apart.
+router.afterEach((to) => {
+  document.title = to.meta.crumb ? `${String(to.meta.crumb)} · Bagful Admin` : 'Bagful Admin'
+})
+
 // ─── surviving a redeploy ────────────────────────────────────────────────────
 //
 // Every view above is a lazy import(), and Vite gives each built chunk a

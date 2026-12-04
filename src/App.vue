@@ -65,6 +65,7 @@ const router = useRouter()
 const navCollapsed = ref(false)
 const navOpen = ref(false)
 const paletteOpen = ref(false)
+const mainEl = ref<HTMLElement | null>(null)
 
 // The third gate, and the only one that matters. Guarded against a stale answer
 // landing last -- see useAdminCheck.ts for the switch sequence that caused it.
@@ -245,6 +246,9 @@ watch(activeProject, () => {
 
   <!-- The tool. -->
   <div v-else class="shell" :class="{ 'shell--collapsed': navCollapsed }">
+    <!-- First stop for Tab: past the thirteen links of the rail. -->
+    <a class="skip" href="#main" @click.prevent="mainEl?.focus()">Skip to content</a>
+
     <!-- The mark, and a link to Overview rather than a control. Clicking a
          product's logo goes home; that is the one thing every operator already
          knows about it without being told. -->
@@ -273,7 +277,7 @@ watch(activeProject, () => {
     <!-- Only ever visible under the overlay rail, below 900px. -->
     <div v-if="navOpen" class="nav-scrim" @click="navOpen = false"></div>
 
-    <main class="shell__main">
+    <main id="main" ref="mainEl" class="shell__main" tabindex="-1">
       <!-- Inside the shell rather than around it: a view that throws should
            leave the sidebar, the breadcrumbs and the project switcher usable,
            because they are the way off the broken page. -->
@@ -373,7 +377,7 @@ watch(activeProject, () => {
 .gate__who {
   margin: 0;
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .gate__signout {
@@ -426,6 +430,28 @@ watch(activeProject, () => {
   font-size: var(--text-base);
   font-weight: var(--weight-bold);
   cursor: pointer;
+}
+
+.skip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+
+.skip:not(:focus) {
+  transform: translateY(-200%);
+}
+
+/* Focus lands here from the skip link; a ring round the whole pane is noise. */
+.shell__main:focus {
+  outline: none;
 }
 
 /* ── brand cell ──────────────────────────────────────────────────────────── */

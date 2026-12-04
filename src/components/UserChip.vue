@@ -77,7 +77,7 @@ const linked = computed(() => props.link && Boolean(to.value))
    dense table here behaves: a grid where every name is underlined reads as a
    grid of warnings. */
 .chip--link:hover .chip__name {
-  color: var(--color-primary);
+  color: var(--admin-link);
   text-decoration: underline;
 }
 

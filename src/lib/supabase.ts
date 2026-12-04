@@ -51,7 +51,7 @@ function isConfigured(project: ProjectConfig): boolean {
   return Boolean(project.url && project.anonKey)
 }
 
-export function configuredProjects(): AppProject[] {
+function configuredProjects(): AppProject[] {
   return (Object.keys(PROJECTS) as AppProject[]).filter((key) => isConfigured(PROJECTS[key]))
 }
 

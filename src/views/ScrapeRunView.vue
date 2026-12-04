@@ -200,7 +200,7 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
       @refresh="detail.refetch()"
     >
       <template #tools>
-        <RouterLink to="/scrapers" class="back">All runs</RouterLink>
+        <RouterLink to="/scrapers" class="u-btn">All runs</RouterLink>
       </template>
     </PageHeader>
 
@@ -232,6 +232,7 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
         <template v-if="progress">
           <div
             class="progress"
+            :class="`progress--${pill?.tone}`"
             role="progressbar"
             :aria-valuenow="progress.value"
             aria-valuemin="0"
@@ -274,8 +275,15 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
 
       <PanelCard title="This shop's nights" :note="`The last ${history.length} runs of ${run.shopName}.`">
         <div v-if="history.length > 1" class="charts">
-          <LineChart :series="readSeries" :labels="historyLabels" :height="180" :format="formatCount" />
-          <LineChart :series="minutesSeries" :labels="historyLabels" :height="180" />
+          <!-- One series draws no legend, so each chart is named here. -->
+          <figure class="charts__one">
+            <figcaption>Products read</figcaption>
+            <LineChart :series="readSeries" :labels="historyLabels" :height="180" :format="formatCount" />
+          </figure>
+          <figure class="charts__one">
+            <figcaption>Minutes taken</figcaption>
+            <LineChart :series="minutesSeries" :labels="historyLabels" :height="180" />
+          </figure>
         </div>
         <StateBlock v-else state="empty" title="First run" message="Nothing earlier to compare with." compact />
       </PanelCard>
@@ -297,7 +305,7 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
           empty-title="None"
         >
           <template #cell-name="{ row }">
-            <a :href="asListing(row).product_url" target="_blank" rel="noopener">{{ asListing(row).name }}</a>
+            <a class="u-link" :href="asListing(row).product_url" target="_blank" rel="noopener">{{ asListing(row).name }}</a>
           </template>
           <template #cell-previous_price="{ row }">
             {{ money(asListing(row).previous_price, asListing(row).currency) }}
@@ -324,10 +332,6 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
 </template>
 
 <style scoped>
-.back {
-  font-size: var(--text-sm);
-}
-
 .head {
   display: flex;
   align-items: center;
@@ -368,6 +372,12 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
   background: var(--status-live);
 }
 
+/* The bar says what the pill says: blue only while it is still reading. */
+.progress--good span { background: var(--status-good); }
+.progress--warn span { background: var(--status-warn-edge); }
+.progress--bad span { background: var(--danger-text); }
+.progress--idle span { background: var(--text-secondary); }
+
 .note {
   margin: var(--space-1) 0 0;
   font-size: var(--text-xs);
@@ -404,13 +414,14 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
   /* auto-FIT: the four groups share the whole row. auto-fill kept an empty
      fifth track on a wide screen and left a quarter of the row blank. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
   gap: var(--space-3);
 }
 
 .facts {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   gap: var(--space-3);
 }
 
@@ -422,6 +433,7 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
 /* The browser indents a <dd> by 40px. */
 .facts dd {
   margin: 0;
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
 }
 
@@ -429,5 +441,17 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: var(--space-4);
+}
+
+.charts__one {
+  margin: 0;
+  min-width: 0;
+}
+
+.charts__one figcaption {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-1);
 }
 </style>

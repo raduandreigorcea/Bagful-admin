@@ -35,7 +35,7 @@ export interface Check {
 
 // ─── the live site ───────────────────────────────────────────────────────────
 
-export const SITE_URL = 'https://famcart-app.vercel.app/'
+const SITE_URL = 'https://famcart-app.vercel.app/'
 
 /**
  * Does the deployed app answer?

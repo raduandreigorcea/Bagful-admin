@@ -105,7 +105,7 @@ const goToPage = (n: number) => emit('go', (n - 1) * props.limit)
 
       <!-- Withheld for the same reason the count is: a page number invented
            before the first response is a claim, not a placeholder. -->
-      <span v-if="unknown" class="pager__page u-num">Page — / —</span>
+      <span v-if="unknown" class="pager__page u-num">Page … / …</span>
       <ol v-else class="pager__pages">
         <li v-for="(item, index) in strip" :key="`${item}-${index}`">
           <span v-if="item === 'gap'" class="pager__gap" aria-hidden="true">…</span>
@@ -180,7 +180,7 @@ const goToPage = (n: number) => emit('go', (n - 1) * props.limit)
 
 .pager__page {
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   padding: 0 var(--space-2);
 }
 
@@ -188,7 +188,7 @@ const goToPage = (n: number) => emit('go', (n - 1) * props.limit)
   display: inline-block;
   padding: 0 var(--space-1);
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .pager__btn {

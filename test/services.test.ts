@@ -135,20 +135,25 @@ describe('appVersionName', () => {
 })
 
 describe('fetchVersionSpread', () => {
-  it('counts only accounts that exist here, and files the ones PostHog never saw under null', async () => {
-    accounts.ids = ['user_a', 'user_b', 'user_c', 'user_d']
+  it('takes the counts PostHog made, in one request, most common first', async () => {
+    answer.data = { data: [{ version: '0.7.34', people: 4 }, { version: '0.8.19', people: 9 }] }
+    await expect(fetchVersionSpread(signal())).resolves.toEqual([
+      { version: '0.8.19', people: 9 },
+      { version: '0.7.34', people: 4 },
+    ])
+  })
+
+  it('still counts the one-row-per-person answer of a function not yet redeployed', async () => {
     answer.data = {
       data: [
         { userId: 'user_a', version: '0.8.19' },
         { userId: 'user_b', version: '0.8.19' },
         { userId: 'user_c', version: '0.7.34' },
-        { userId: 'user_gone', version: '0.8.0' },
       ],
     }
     await expect(fetchVersionSpread(signal())).resolves.toEqual([
       { version: '0.8.19', people: 2 },
       { version: '0.7.34', people: 1 },
-      { version: null, people: 1 },
     ])
   })
 })

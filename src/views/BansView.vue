@@ -139,11 +139,11 @@ const segments = [
 ]
 
 const bannedColumns: Column<BanRow>[] = [
-  { key: 'display_name', label: 'Account', width: '28%' },
-  { key: 'banned_at', label: 'Banned', sortable: false, width: '14%' },
-  { key: 'reason', label: 'Reason', sortable: false, width: '32%', title: 'From the audit trail' },
-  { key: 'lists', label: 'Lists', numeric: true, width: '10%', title: 'Still a member of' },
-  { key: 'actions', label: '', align: 'right', width: '16%' },
+  { key: 'display_name', label: 'Account', width: '24%' },
+  { key: 'banned_at', label: 'Banned', sortable: false, width: '12%' },
+  { key: 'reason', label: 'Reason', sortable: false, width: '44%', title: 'From the audit trail' },
+  { key: 'lists', label: 'Lists', numeric: true, width: '8%', title: 'Still a member of' },
+  { key: 'actions', label: '', align: 'right', width: '12%' },
 ]
 
 const deletedColumns: Column<DeletedListRow>[] = [
@@ -199,7 +199,7 @@ const dialogMessage = computed(() => {
   const target = pending.value
   if (!target) return ''
   return target.kind === 'user'
-    ? 'Both refusals come off, in Bagful and in Clerk, and they can sign in and open the app again straight away. Their lists and everything in them are untouched — a ban never removed them.'
+    ? 'Both refusals come off, in Bagful and in Clerk, and they can sign in and open the app again straight away. Their lists and everything in them are untouched, since a ban never removed them.'
     : 'Its members get it back, along with every item and purchase inside it.'
 })
 
@@ -238,7 +238,7 @@ async function confirmReversal() {
   <div class="page">
     <PageHeader
       title="Bans"
-      description="Accounts the app refuses and lists an admin withdrew. Nothing here has been destroyed — both are flags, and both come off from this page."
+      description="Banned accounts and withdrawn lists."
       :fetched-at="page.fetchedAt.value"
       :busy="page.busy.value"
       @refresh="page.refresh"
@@ -397,7 +397,7 @@ async function confirmReversal() {
 }
 
 .who:hover .who__name {
-  color: var(--color-primary);
+  color: var(--admin-link);
   text-decoration: underline;
 }
 
@@ -406,15 +406,16 @@ async function confirmReversal() {
   min-width: 0;
 }
 
+/* Two lines before it cuts: the reason is what this table is read for. */
 .reason {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .reason--none {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-style: italic;
 }
 
@@ -427,6 +428,6 @@ async function confirmReversal() {
   gap: var(--space-1);
   max-width: 100%;
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 </style>

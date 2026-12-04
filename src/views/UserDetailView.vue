@@ -205,65 +205,30 @@ const membershipNote = computed(() => {
         </div>
       </section>
 
-      <div class="identity">
-        <UserAvatar
-          :id="profile.user_id"
-          :src="profile.image_url"
-          :name="profile.display_name"
-          :size="56"
-        />
-        <dl class="identity__facts u-facts">
-          <div>
-            <dt>Clerk id</dt>
-            <dd><CopyValue :value="profile.user_id" label="Clerk id" /></dd>
-          </div>
-          <div>
-            <dt>First seen</dt>
-            <dd :title="formatDateTime(profile.first_seen)">
-              {{ formatRelative(profile.first_seen) }}
-              <span class="identity__caveat">earliest join or profile write</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Last active</dt>
-            <dd :title="formatDateTime(profile.last_active)">
-              {{ formatRelative(profile.last_active) }}
-              <span class="identity__caveat">last write, not last visit</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Profile updated</dt>
-            <dd :title="formatDateTime(profile.profile_updated_at)">
-              {{ formatRelative(profile.profile_updated_at) }}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <div class="grid">
-        <div class="span-2">
+      <div class="u-band">
+        <div>
           <StatTile label="Lists" :value="profile.lists" hint="Memberships" />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile label="Owns" :value="profile.owned_lists" hint="Lists created" />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile label="Moderator of" :value="profile.moderator_of" hint="Elevated rank" />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile label="Items added" :value="profile.items_added" hint="Ever, across lists" />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile label="Items bought" :value="profile.purchases" hint="Rows in history" />
         </div>
-        <div class="span-2">
+        <div>
           <StatTile label="Products added" :value="profile.products_added" hint="Contributed to the catalog" />
         </div>
       </div>
 
-      <div class="grid">
-        <div class="span-6">
-          <PanelCard title="Lists" :note="membershipNote" fill flush>
+      <div class="u-record">
+        <div>
+          <PanelCard title="Lists" :note="membershipNote" flush>
             <StateBlock
               v-if="!memberships.length"
               state="empty"
@@ -305,13 +270,10 @@ const membershipNote = computed(() => {
               </li>
             </ul>
           </PanelCard>
-        </div>
 
-        <div class="span-6">
           <PanelCard
             title="Buys most often"
             note="From purchase history, by how many separate checkouts included it."
-            fill
           >
             <StateBlock
               v-if="!topProducts.length"
@@ -322,95 +284,128 @@ const membershipNote = computed(() => {
             />
             <BarChart v-else :bars="topProducts" :format="formatCount" dense :limit="10" />
           </PanelCard>
+
+          <PanelCard
+            title="Audit trail"
+            note="What the security log holds about this account. Empty is the normal state."
+            flush
+          >
+            <StateBlock
+              v-if="!detail.data.value?.recent_events.length"
+              state="empty"
+              title="No events"
+              message="This account has not tripped a rate limit, failed an invite code, or had a role changed."
+              compact
+            />
+            <ul v-else class="events">
+              <li v-for="(event, index) in detail.data.value.recent_events" :key="index" class="events__row">
+                <StatusPill
+                  :tone="/failed|denied/.test(event.kind) ? 'bad' : /rate_limit|removed/.test(event.kind) ? 'warn' : 'idle'"
+                  :label="humanizeKind(event.kind)"
+                />
+                <EventDetail class="events__detail" :detail="event.detail" />
+                <time class="events__when" :title="formatDateTime(event.created_at)">
+                  {{ formatRelative(event.created_at) }}
+                </time>
+              </li>
+            </ul>
+          </PanelCard>
+        </div>
+        <div>
+          <PanelCard title="Account">
+            <UserAvatar
+              class="account__face"
+              :id="profile.user_id"
+              :src="profile.image_url"
+              :name="profile.display_name"
+              :size="56"
+            />
+            <dl class="u-pairs">
+              <div>
+                <dt>Clerk id</dt>
+                <dd class="account__id"><CopyValue :value="profile.user_id" label="Clerk id" /></dd>
+              </div>
+              <div>
+                <dt>First seen</dt>
+                <dd :title="formatDateTime(profile.first_seen)">
+                  {{ formatRelative(profile.first_seen) }}
+                  <span class="identity__caveat">earliest join or profile write</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Last active</dt>
+                <dd :title="formatDateTime(profile.last_active)">
+                  {{ formatRelative(profile.last_active) }}
+                  <span class="identity__caveat">last write, not last visit</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Profile updated</dt>
+                <dd :title="formatDateTime(profile.profile_updated_at)">
+                  {{ formatRelative(profile.profile_updated_at) }}
+                </dd>
+              </div>
+            </dl>
+          </PanelCard>
+
+          <PanelCard title="Sign-in" note="What Clerk, the sign-in service, holds for this account." :busy="clerk.fetching.value">
+            <StateBlock v-if="clerk.loading.value" state="loading" :lines="2" compact />
+            <StateBlock
+              v-else-if="clerkProblem"
+              state="empty"
+              :title="clerkProblem.title"
+              :message="clerkProblem.message"
+              compact
+            />
+            <StateBlock
+              v-else-if="clerk.error.value"
+              state="error"
+              title="Could not read Clerk"
+              :message="describeError(clerk.error.value).detail"
+              compact
+            />
+            <StateBlock
+              v-else-if="!clerkUser"
+              state="empty"
+              title="No Clerk account"
+              message="Clerk has no account with this id. It was deleted there, and this profile outlived it."
+              compact
+            />
+            <dl v-else class="signin u-facts">
+              <div>
+                <dt>Email</dt>
+                <dd>{{ clerkUser.email ?? 'None' }}</dd>
+              </div>
+              <div>
+                <dt>Signs in with</dt>
+                <dd><MethodBadges :methods="clerkUser.methods" /></dd>
+              </div>
+              <div>
+                <dt>Last sign-in</dt>
+                <dd :title="clerkUser.lastSignInAt ? formatDateTime(clerkUser.lastSignInAt) : ''">
+                  {{ clerkUser.lastSignInAt ? formatRelative(clerkUser.lastSignInAt) : 'Never' }}
+                </dd>
+              </div>
+              <div>
+                <dt>Account created</dt>
+                <dd :title="clerkUser.createdAt ? formatDateTime(clerkUser.createdAt) : ''">
+                  {{ clerkUser.createdAt ? formatRelative(clerkUser.createdAt) : 'Unknown' }}
+                </dd>
+              </div>
+              <div>
+                <dt>Two-factor</dt>
+                <dd>
+                  {{ clerkUser.twoFactor ? 'On' : 'Off' }}
+                  <StatusPill v-if="clerkUser.locked" tone="warn" label="Locked in Clerk" />
+                </dd>
+              </div>
+            </dl>
+            <div v-if="clerkUser" class="signin__actions">
+              <ClerkAccountActions :user="clerkUser" @changed="clerk.refetch" />
+            </div>
+          </PanelCard>
         </div>
       </div>
-
-      <PanelCard title="Sign-in" note="What Clerk, the sign-in service, holds for this account." :busy="clerk.fetching.value">
-        <StateBlock v-if="clerk.loading.value" state="loading" :lines="2" compact />
-        <StateBlock
-          v-else-if="clerkProblem"
-          state="empty"
-          :title="clerkProblem.title"
-          :message="clerkProblem.message"
-          compact
-        />
-        <StateBlock
-          v-else-if="clerk.error.value"
-          state="error"
-          title="Could not read Clerk"
-          :message="describeError(clerk.error.value).detail"
-          compact
-        />
-        <StateBlock
-          v-else-if="!clerkUser"
-          state="empty"
-          title="No Clerk account"
-          message="Clerk has no account with this id. It was deleted there, and this profile outlived it."
-          compact
-        />
-        <dl v-else class="signin u-facts">
-          <div>
-            <dt>Email</dt>
-            <dd>{{ clerkUser.email ?? 'None' }}</dd>
-          </div>
-          <div>
-            <dt>Signs in with</dt>
-            <dd><MethodBadges :methods="clerkUser.methods" /></dd>
-          </div>
-          <div>
-            <dt>Last sign-in</dt>
-            <dd :title="clerkUser.lastSignInAt ? formatDateTime(clerkUser.lastSignInAt) : ''">
-              {{ clerkUser.lastSignInAt ? formatRelative(clerkUser.lastSignInAt) : 'Never' }}
-            </dd>
-          </div>
-          <div>
-            <dt>Account created</dt>
-            <dd :title="clerkUser.createdAt ? formatDateTime(clerkUser.createdAt) : ''">
-              {{ clerkUser.createdAt ? formatRelative(clerkUser.createdAt) : 'Unknown' }}
-            </dd>
-          </div>
-          <div>
-            <dt>Two-factor</dt>
-            <dd>
-              {{ clerkUser.twoFactor ? 'On' : 'Off' }}
-              <StatusPill v-if="clerkUser.locked" tone="warn" label="Locked in Clerk" />
-            </dd>
-          </div>
-        </dl>
-        <div v-if="clerkUser" class="signin__actions">
-          <ClerkAccountActions :user="clerkUser" @changed="clerk.refetch" />
-        </div>
-      </PanelCard>
-
-      <PanelCard
-        title="Audit trail"
-        note="Rows this account produced in security_events. Empty is the normal state."
-        flush
-      >
-        <StateBlock
-          v-if="!detail.data.value?.recent_events.length"
-          state="empty"
-          title="No events"
-          message="This account has not tripped a rate limit, failed an invite code, or had a role changed."
-          compact
-        />
-        <ul v-else class="events">
-          <li v-for="(event, index) in detail.data.value.recent_events" :key="index" class="events__row">
-            <StatusPill
-              :tone="/failed|denied/.test(event.kind) ? 'bad' : /rate_limit|removed/.test(event.kind) ? 'warn' : 'idle'"
-              :label="humanizeKind(event.kind)"
-            />
-            <EventDetail class="events__detail" :detail="event.detail" />
-            <time class="events__when" :title="formatDateTime(event.created_at)">
-              {{ formatRelative(event.created_at) }}
-            </time>
-          </li>
-        </ul>
-      </PanelCard>
-
-      <p class="foot">
-        <button type="button" class="foot__back" @click="router.back()">Back</button>
-      </p>
     </template>
 
     <ConfirmDialog
@@ -485,7 +480,7 @@ const membershipNote = computed(() => {
   box-shadow: var(--focus-ring-primary);
 }
 
-/* Shaped like TruncationNotice, and deliberately: both say "read this before
+/* A warning banner: it says "read this before
    you read anything below it". Danger rather than warning, because this is not
    a caveat about the figures, it is the state of the account. */
 .ban {
@@ -556,36 +551,20 @@ const membershipNote = computed(() => {
   color: var(--text-secondary);
 }
 
-.identity {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  background: var(--bg-surface);
-  border: var(--border-width-thin) solid var(--border-main);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  box-shadow: var(--elevation-soft);
+/* The whole id, on two lines if it must: it is read and compared here. */
+.account__id :deep(.copy__text) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.identity__facts {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--space-3);
-  flex: 1;
-  min-width: 0;
-}
-
-.identity__facts dd {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-primary);
+.account__face {
+  margin-bottom: var(--space-4);
 }
 
 .identity__caveat {
   display: block;
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .hh,
@@ -617,6 +596,7 @@ const membershipNote = computed(() => {
 }
 
 .signin dd {
+  font-size: var(--text-sm);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -636,7 +616,7 @@ const membershipNote = computed(() => {
 }
 
 .hh__link:hover .hh__name {
-  color: var(--color-primary);
+  color: var(--admin-link);
   text-decoration: underline;
 }
 
@@ -646,7 +626,7 @@ const membershipNote = computed(() => {
 
 .hh__meta {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   white-space: nowrap;
 }
 
@@ -665,15 +645,10 @@ const membershipNote = computed(() => {
 
 .events__when {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   white-space: nowrap;
 }
 
-.foot {
-  margin: 0;
-}
-
-.foot__back,
 .back {
   background: none;
   border: var(--border-width-thin) solid var(--border-main);
@@ -687,7 +662,6 @@ const membershipNote = computed(() => {
   display: inline-block;
 }
 
-.foot__back:hover,
 .back:hover {
   background: var(--bg-hover);
   color: var(--text-primary);

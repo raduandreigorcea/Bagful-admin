@@ -52,7 +52,7 @@ const entries = computed(() => {
 }
 
 .event-detail__key {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .event-detail__sep {

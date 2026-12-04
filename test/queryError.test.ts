@@ -70,3 +70,12 @@ describe('queryError', () => {
     expect(error).toBeInstanceOf(Error)
   })
 })
+
+describe('a failure that passes on its own', () => {
+  it('says what to do about a timeout and keeps the database\'s words', () => {
+    const error = Object.assign(new Error('admin_overview: canceling statement due to statement timeout'), { code: '57014' })
+    const rendered = describeError(error)
+    expect(rendered.detail).toMatch(/Try again/)
+    expect(rendered.detail).toContain('statement timeout')
+  })
+})

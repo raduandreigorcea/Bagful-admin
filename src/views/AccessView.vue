@@ -81,7 +81,7 @@ async function confirmRevoke() {
   <div class="page">
     <PageHeader
       title="Access"
-      :description="`Accounts in public.admin_users on ${target.label}. Holding a row here is what lets the database answer an admin query at all.`"
+      :description="`Who can open this dashboard on ${target.label}.`"
       :fetched-at="admins.fetchedAt.value"
       :busy="admins.fetching.value"
       @refresh="admins.refetch"
@@ -182,7 +182,7 @@ async function confirmRevoke() {
           />
         </label>
 
-        <button type="submit" class="grant__submit" :disabled="!canGrant || granting">
+        <button type="submit" class="u-btn u-btn--primary grant__submit" :disabled="!canGrant || granting">
           {{ granting ? 'Granting…' : 'Grant admin' }}
         </button>
       </form>
@@ -194,9 +194,9 @@ async function confirmRevoke() {
       <p v-if="grantError" class="grant__error">{{ grantError }}</p>
 
       <p class="grant__foot">
-        Your own id is <CopyValue :value="user?.id || ''" label="your Clerk id" />. Granting and
-        revoking are both written to <code class="u-mono">security_events</code>, so the roster has a
-        history even though this table only holds the present.
+        Granting and revoking are both recorded in the security log, so there is a history even though
+        this table only shows who has access now. Your own id:
+        <CopyValue :value="user?.id || ''" label="your Clerk id" />
       </p>
     </PanelCard>
 
@@ -240,7 +240,7 @@ async function confirmRevoke() {
 .granted__self {
   white-space: nowrap;
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   cursor: help;
 }
 
@@ -275,23 +275,9 @@ async function confirmRevoke() {
   box-shadow: var(--focus-ring-primary);
 }
 
+/* As tall as the fields beside it. */
 .grant__submit {
   height: 34px;
-  padding: 0 var(--space-5);
-  background: var(--color-primary);
-  color: var(--text-inverse);
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: var(--text-base);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-  box-shadow: var(--elevation-primary);
-}
-
-.grant__submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  box-shadow: none;
 }
 
 .grant__hint,

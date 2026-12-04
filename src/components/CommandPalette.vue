@@ -315,7 +315,7 @@ function choose(hit?: Hit) {
 }
 
 .palette__icon {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-size: var(--text-lg);
 }
 
@@ -330,11 +330,11 @@ function choose(hit?: Hit) {
 }
 
 .palette__input::placeholder {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .palette__busy {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .palette__results {
@@ -419,7 +419,7 @@ function choose(hit?: Hit) {
   border-top: var(--border-width-thin) solid var(--border-light);
   background: var(--bg-surface-alt);
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .palette__foot kbd {

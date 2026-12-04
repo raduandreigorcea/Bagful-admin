@@ -86,6 +86,9 @@ function apply(project: AppProject) {
     >
       <span class="badge__dot" aria-hidden="true"></span>
       <span class="badge__name u-mono">{{ target.label }}</span>
+      <!-- Where the name does not fit, the kind is still a word and not only a
+           dot colour. Production already says "live". -->
+      <span v-if="target.kind !== 'production'" class="badge__short u-mono">dev</span>
       <span v-if="target.kind === 'production'" class="badge__flag">live</span>
       <AppIcon v-if="switchable" class="badge__caret" name="chevron-down" :size="12" />
     </button>
@@ -187,7 +190,7 @@ function apply(project: AppProject) {
 }
 
 .badge__caret {
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   font-size: 9px;
 }
 
@@ -214,9 +217,19 @@ function apply(project: AppProject) {
   color: var(--danger-text);
 }
 
+.badge__short {
+  display: none;
+  color: var(--text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
 @media (max-width: 800px) {
   .badge__name {
     display: none;
+  }
+
+  .badge__short {
+    display: inline;
   }
 }
 
@@ -314,7 +327,7 @@ function apply(project: AppProject) {
 }
 
 .menu__tick {
-  color: var(--color-primary);
+  color: var(--admin-link);
   font-size: var(--text-xs);
   flex: none;
 }
@@ -324,7 +337,7 @@ function apply(project: AppProject) {
   padding: var(--space-2);
   border-top: var(--border-width-thin) solid var(--border-light);
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   line-height: var(--leading-snug);
 }
 </style>

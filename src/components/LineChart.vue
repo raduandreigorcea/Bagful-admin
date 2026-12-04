@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Series } from '../lib/uiTypes'
 
 // Change over time, up to four series, with a crosshair and a tooltip.
@@ -36,7 +36,20 @@ const props = defineProps({
 const SERIES_TOKENS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)']
 
 const PAD = { top: 12, right: 14, bottom: 26, left: 46 }
-const WIDTH = 900
+// The viewBox is as wide as the chart is on screen, so one unit is one pixel.
+// Fixed at 900 the whole drawing scaled with its panel, and the axis labels
+// shrank to 6px in a half-width one. 900 stands until the frame is measured.
+const frame = ref<HTMLElement | null>(null)
+const width = ref(900)
+let observer: ResizeObserver | null = null
+onMounted(() => {
+  if (typeof ResizeObserver === 'undefined' || !frame.value) return
+  observer = new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width > 0) width.value = Math.round(entry.contentRect.width)
+  })
+  observer.observe(frame.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 const hidden = ref(new Set<string>())
 const hoverIndex = ref<number | null>(null)
@@ -61,7 +74,7 @@ const colorOf = computed(() => {
 })
 
 const plot = computed(() => ({
-  w: WIDTH - PAD.left - PAD.right,
+  w: width.value - PAD.left - PAD.right,
   h: props.height - PAD.top - PAD.bottom,
 }))
 
@@ -108,7 +121,10 @@ const paths = computed(() =>
 )
 
 /** Which x-labels to draw, so they never collide however long the range is. */
-const labelStride = computed(() => Math.max(1, Math.ceil(props.labels.length / 8)))
+const labelStride = computed(() => {
+  const room = Math.max(2, Math.min(8, Math.floor(width.value / 80)))
+  return Math.max(1, Math.ceil(props.labels.length / room))
+})
 
 /**
  * The first and last dates always, and every stride-th between them unless it
@@ -126,7 +142,7 @@ function onMove(event: MouseEvent) {
   const box = target.getBoundingClientRect()
   // The SVG scales to its container, so the pointer has to be mapped back into
   // viewBox units before it means anything.
-  const vx = ((event.clientX - box.left) / box.width) * WIDTH
+  const vx = ((event.clientX - box.left) / box.width) * width.value
   const count = props.labels.length
   if (count === 0) return
   const ratio = (vx - PAD.left) / plot.value.w
@@ -136,7 +152,7 @@ function onMove(event: MouseEvent) {
 const tooltip = computed(() => {
   const index = hoverIndex.value
   if (index === null || !props.labels[index]) return null
-  const left = (x(index) / WIDTH) * 100
+  const left = (x(index) / width.value) * 100
   return {
     index,
     label: props.labels[index],
@@ -171,10 +187,10 @@ const tooltip = computed(() => {
       </button>
     </div>
 
-    <div class="chart__frame">
+    <div ref="frame" class="chart__frame">
       <svg
         class="chart__svg"
-        :viewBox="`0 0 ${WIDTH} ${height}`"
+        :viewBox="`0 0 ${width} ${height}`"
         preserveAspectRatio="none"
         role="img"
         :aria-label="`${series.map((s) => s.label).join(', ')} over time`"
@@ -187,7 +203,7 @@ const tooltip = computed(() => {
             v-for="tick in ticks"
             :key="`g-${tick}`"
             :x1="PAD.left"
-            :x2="WIDTH - PAD.right"
+            :x2="width - PAD.right"
             :y1="y(tick)"
             :y2="y(tick)"
           />
@@ -317,6 +333,7 @@ const tooltip = computed(() => {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 
 .chart__grid line {

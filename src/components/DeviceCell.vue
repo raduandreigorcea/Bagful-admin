@@ -47,7 +47,15 @@ const first = computed(() => rows.value[0]?.[props.show] || (props.show === 'ver
   min-width: 0;
 }
 
+/* The chip is the cue here, so no dotted underline; and `.table td` lets any
+   token break, which stacked the "+" over the "1". */
+.cell :deep(.hover) {
+  flex: none;
+  text-decoration: none;
+}
+
 .cell__more {
+  white-space: nowrap;
   padding: 0.1rem var(--space-1-5);
   border: var(--border-width-thin) solid var(--border-main);
   border-radius: var(--radius-pill);

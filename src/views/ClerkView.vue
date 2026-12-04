@@ -61,8 +61,8 @@ const columns: Column<ClerkUser>[] = [
   { key: 'email', label: 'Email', width: '22%', hideBelow: 1100 },
   { key: 'methods', label: 'Signs in with', width: '12%' },
   { key: 'lastSignInAt', label: 'Last sign-in', width: '11%' },
-  { key: 'createdAt', label: 'Created', width: '9%', hideBelow: 1400 },
-  { key: 'actions', label: '', width: '26%' },
+  { key: 'createdAt', label: 'Created', width: '10%', hideBelow: 1400 },
+  { key: 'actions', label: '', width: '25%' },
 ]
 
 const asUser = (row: unknown) => row as ClerkUser
@@ -73,7 +73,7 @@ const asUser = (row: unknown) => row as ClerkUser
     <PageHeader
       :dashboard="DASHBOARDS.clerk"
       title="Clerk"
-      description="Accounts in the sign-in service, which both app projects share."
+      description="Sign-in accounts, shared by both projects."
       :fetched-at="summary.fetchedAt.value"
       :busy="summary.fetching.value"
       @refresh="refreshAll"

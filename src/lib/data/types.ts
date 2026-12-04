@@ -36,10 +36,6 @@ export interface Available<T> {
 
 export type Metric<T> = Available<T> | Unavailable
 
-export function available<T>(value: T): Available<T> {
-  return { available: true, value }
-}
-
 export function unavailable(reason: string, wouldRequire: string): Unavailable {
   return { available: false, reason, wouldRequire }
 }
@@ -180,23 +176,6 @@ export interface OverviewPayload {
     list_sizes: { members: number; lists: number }[]
     members_per_user: { lists: number; users: number }[]
   }
-}
-
-/** A row of the catalog project's product_catalog. */
-export interface CatalogProductRow {
-  id: string
-  name: string
-  maker: string | null
-  barcode: string | null
-  search_aliases: string | null
-  markets: string[]
-  base_weight: number
-  add_count: number
-  popularity: number
-  source: string
-  source_ref: string | null
-  source_version: string | null
-  created_at: string
 }
 
 /** A row of the APP database's product_catalog, which is a different table. */

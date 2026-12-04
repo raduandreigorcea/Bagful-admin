@@ -92,7 +92,7 @@ async function load() {
 
 .person__link {
   font-size: var(--text-xs);
-  color: var(--color-primary);
+  color: var(--admin-link);
 }
 
 .muted {
@@ -104,7 +104,7 @@ async function load() {
 .full {
   margin: var(--space-2) 0 0;
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
   word-break: break-all;
 }
 </style>

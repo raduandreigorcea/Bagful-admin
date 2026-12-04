@@ -58,7 +58,7 @@ const stubs = {
       <button class="pager__next" @click="$emit('go', offset + limit)">next</button>
     </nav>`,
   },
-  // Renders the cell slots so the scope pill and the contributor trail are
+  // Renders the cell slots so the visibility cell and the contributor trail are
   // actually exercised rather than merely present in the source.
   DataTable: {
     props: ['rows', 'rowKey', 'columns'],
@@ -66,7 +66,6 @@ const stubs = {
       <tr v-for="r in rows" :key="r[rowKey]" class="row">
         <td><slot name="cell-select" :row="r" /></td>
         <td><slot name="cell-name" :row="r" /></td>
-        <td><slot name="cell-scope" :row="r" /></td>
         <td><slot name="cell-list_name" :row="r" /></td>
         <td><slot name="cell-actions" :row="r" /></td>
       </tr>
@@ -175,7 +174,7 @@ describe('ContributedView', () => {
     ])
 
     const pills = wrapper.findAll('.pill').map((p) => p.text())
-    expect(pills).toEqual(['List', 'Promoted'])
+    expect(pills).toEqual(['Everyone'])
   })
 
   // Only a list-scoped row has a list to go to. A promoted row was

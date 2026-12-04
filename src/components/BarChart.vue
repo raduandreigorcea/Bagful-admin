@@ -89,6 +89,7 @@ function share(value: number): string {
 .bars {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   /* The 2px surface gap between adjacent fills, so two long bars never read as
      one block. */
   gap: var(--space-2);
@@ -100,7 +101,9 @@ function share(value: number): string {
 
 .bars__row {
   display: grid;
-  grid-template-columns: minmax(90px, 190px) 1fr minmax(84px, auto);
+  /* The label takes a share, not a fixed 190px: in a quarter-width panel that
+     left the bar itself a one-pixel tick. */
+  grid-template-columns: min(190px, 36%) minmax(0, 1fr) minmax(84px, auto);
   align-items: center;
   gap: var(--space-3);
   padding: 3px var(--space-1);
@@ -127,7 +130,7 @@ function share(value: number): string {
 
 .bars__meta {
   font-size: var(--text-2xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .bars__track {
@@ -173,7 +176,21 @@ function share(value: number): string {
   min-width: 42px;
   font-size: var(--text-2xs);
   font-weight: var(--weight-regular);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
+}
+
+/* A quarter-width panel cannot hold label, bar and figure side by side. */
+@container (max-width: 20rem) {
+  .bars__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .bars__track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-height: 8px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

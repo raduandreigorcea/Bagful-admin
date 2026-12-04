@@ -267,7 +267,7 @@ useModal({
 
 .pf__hint {
   font-size: var(--text-xs);
-  color: var(--text-disabled);
+  color: var(--admin-text-faint);
 }
 
 .pf__error {
