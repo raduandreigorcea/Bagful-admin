@@ -16,11 +16,15 @@ import type { Component } from 'vue'
 const fetchDeletedLists = vi.fn()
 const restoreList = vi.fn().mockResolvedValue(undefined)
 const fetchBannedUsers = vi.fn()
-const fetchClerkBanned = vi.fn().mockResolvedValue([])
+const fetchClerkBanned = vi.fn().mockResolvedValue({ users: [], complete: true })
 const unbanClerkUser = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('../src/lib/data/lists', () => ({ fetchDeletedLists, restoreList }))
-vi.mock('../src/lib/data/users', () => ({ fetchBannedUsers }))
+// Asked which of Clerk's bans the app holds: the ones its own list names.
+let held: { user_id: string }[] = []
+const fetchBannedIds = vi.fn(async (ids: string[]) => ids.filter((id) => held.some((row) => row.user_id === id)))
+
+vi.mock('../src/lib/data/users', () => ({ fetchBannedUsers, fetchBannedIds }))
 vi.mock('../src/lib/data/services', () => ({ fetchClerkBanned, unbanClerkUser }))
 
 const BansView = (await import('../src/views/BansView.vue')).default as unknown as Component
@@ -111,9 +115,13 @@ const flush = () => new Promise((r) => setTimeout(r, 0))
 const choose = (wrapper: ReturnType<typeof mount>, value: string) =>
   wrapper.find(`.seg__item[data-value="${value}"]`).trigger('click')
 
+/** What the fetchers answer: one page of rows and how many there are in all. */
+const page = (rows: unknown) => (Array.isArray(rows) ? { rows, total: rows.length, offset: 0 } : rows)
+
 async function mounted(users: unknown, lists: unknown) {
-  fetchBannedUsers.mockResolvedValue(users)
-  fetchDeletedLists.mockResolvedValue(lists)
+  held = Array.isArray(users) ? (users as { user_id: string }[]) : []
+  fetchBannedUsers.mockResolvedValue(page(users))
+  fetchDeletedLists.mockResolvedValue(page(lists))
   const wrapper = mount(BansView, { global: { stubs } })
   await flush()
   await wrapper.vm.$nextTick()
@@ -128,24 +136,29 @@ beforeEach(() => {
   restoreList.mockClear()
   unbanClerkUser.mockClear()
   fetchClerkBanned.mockReset()
-  fetchClerkBanned.mockResolvedValue([])
+  fetchClerkBanned.mockResolvedValue({ users: [], complete: true })
   fetchBannedUsers.mockClear()
   fetchDeletedLists.mockClear()
 })
 
 describe('BansView', () => {
-  it('narrows the banned list to what the search matches, by name or by reason', async () => {
+  // The database does the matching (its own test covers what matches), because the
+  // page on screen is not every ban.
+  it('sends the search to the database and shows what it found', async () => {
     const other = { ...banned, user_id: 'user_def', display_name: 'Quinn', reason: 'spam links' }
     const wrapper = await mounted([banned, other], [])
     expect(wrapper.findAll('.row')).toHaveLength(2)
 
+    fetchBannedUsers.mockResolvedValue(page([other]))
     await wrapper.find('.filter').setValue('quinn')
+    await flush()
+
+    expect(fetchBannedUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: 'quinn', offset: 0 }),
+      expect.anything(),
+    )
     expect(wrapper.findAll('.row')).toHaveLength(1)
     expect(wrapper.text()).toContain('Quinn')
-
-    await wrapper.find('.filter').setValue('address')
-    expect(wrapper.findAll('.row')).toHaveLength(1)
-    expect(wrapper.text()).toContain('Pip the Plain')
     wrapper.unmount()
   })
 
@@ -248,7 +261,7 @@ describe('BansView', () => {
 
   it('lists a Clerk-only ban beside the app bans, and lifts both doors whichever one the ban was held in', async () => {
     const clerkOnly = { id: 'user_clk', name: 'Clerk Only', email: 'c@x.io', imageUrl: null, banned: true }
-    fetchClerkBanned.mockResolvedValue([clerkOnly, { ...clerkOnly, id: 'user_abc', name: 'Pip the Plain' }])
+    fetchClerkBanned.mockResolvedValue({ users: [clerkOnly, { ...clerkOnly, id: 'user_abc', name: 'Pip the Plain' }], complete: true })
     const wrapper = await mounted([banned], [])
 
     expect(wrapper.findAll('.row')).toHaveLength(2)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref, watch } from 'vue'
-import { useTableState } from '../src/lib/useTableState'
+import { stepBackFromEmptyPage, useTableState } from '../src/lib/useTableState'
 import { sortGuard } from '../src/lib/data/types'
 
 // The rules three list views used to keep three copies of, one of which lived in
@@ -152,6 +152,24 @@ describe('useTableState params', () => {
     await nextTick()
 
     expect(table.seen).toEqual([{ query: 'lapte', sort: 'popularity', dir: 'desc', limit: 25, offset: 0 }])
+    stop()
+  })
+})
+
+describe('stepBackFromEmptyPage', () => {
+  it('goes back a page when the one on screen came back empty, and not past the first', async () => {
+    const page = ref<{ rows: unknown[] } | null>(null)
+    const offset = ref(50)
+    const { stop } = withState(() => stepBackFromEmptyPage(() => page.value, offset, 25))
+
+    page.value = { rows: [] }
+    await nextTick()
+    expect(offset.value).toBe(25)
+
+    offset.value = 0
+    page.value = { rows: [] }
+    await nextTick()
+    expect(offset.value).toBe(0)
     stop()
   })
 })

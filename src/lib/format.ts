@@ -40,12 +40,6 @@ export function formatPercent(value: number | null | undefined): string {
   return percent.format(value)
 }
 
-/** A share of a total, guarding the division by zero that would render NaN%. */
-export function formatShare(part: number, total: number): string {
-  if (!total) return '--'
-  return percent.format(part / total)
-}
-
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return '--'
   if (bytes < 1024) return `${bytes} B`
@@ -67,11 +61,6 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
   minute: '2-digit',
 })
 
-const dateOnly = new Intl.DateTimeFormat(LOCALE, {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-})
 
 function toDate(value: string | Date | null | undefined): Date | null {
   if (!value) return null
@@ -109,11 +98,6 @@ export function formatClock(value: string | Date | null | undefined, now = Date.
 export function formatDayMonth(value: string | Date | null | undefined): string {
   const date = toDate(value)
   return date ? clockDay.format(date) : '--'
-}
-
-export function formatDate(value: string | Date | null | undefined): string {
-  const date = toDate(value)
-  return date ? dateOnly.format(date) : '--'
 }
 
 /**
@@ -170,6 +154,9 @@ export function humanizeKind(kind: string | null | undefined): string {
   const spaced = kind.replace(/[_.]/g, ' ')
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
+
+/** Case and accents off, for matching typed text against names. */
+export const fold = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function initialOf(name: string | null | undefined): string {
   const trimmed = (name ?? '').trim()

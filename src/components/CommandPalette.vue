@@ -45,6 +45,8 @@ interface Hit {
 }
 
 const hits = ref<Hit[]>([])
+/** True when a source failed, so an empty list is not read as "nothing matches". */
+const partial = ref(false)
 
 // Two guards, and they do different jobs. `searchId` stops a slow answer from
 // overwriting a fast one; the controller stops the slow request from being made
@@ -82,6 +84,7 @@ async function run(term: string) {
   const { signal } = controller
 
   busy.value = true
+  partial.value = false
 
   const tasks: Promise<Hit[]>[] = [
     fetchUsers({ query: trimmed, limit: 5 }, signal).then((page) =>
@@ -133,6 +136,7 @@ async function run(term: string) {
   if (id !== searchId) return
 
   hits.value = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+  partial.value = settled.some((result) => result.status === 'rejected')
   activeIndex.value = 0
   busy.value = false
 }
@@ -220,6 +224,9 @@ function choose(hit?: Hit) {
       <div class="palette__results">
         <p v-if="query.trim().length < 2" class="palette__hint">
           Type at least two characters. Names, Clerk ids, invite codes and barcodes all match.
+        </p>
+        <p v-else-if="!busy && partial" class="palette__hint" role="alert">
+          Some of the search failed, so results are missing. Try again.
         </p>
         <p v-else-if="!busy && flat.length === 0" class="palette__hint">
           Nothing matches “{{ query.trim() }}”.

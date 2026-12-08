@@ -28,6 +28,7 @@ import { formatCount, formatDateTime, formatRelative } from '../lib/format'
 import { collectPages } from '../lib/csv'
 import { removeEach } from '../lib/bulkRemove'
 import { useRowSelection } from '../lib/useRowSelection'
+import { stepBackFromEmptyPage } from '../lib/useTableState'
 import type { Column } from '../lib/uiTypes'
 
 // The reference catalog. Everything the app can suggest that no list typed.
@@ -73,7 +74,7 @@ const products = useQuery(
       { ...filters.value, query: query.value, limit: LIMIT, offset: offset.value },
       signal,
     ),
-  { watch: [query, filters, offset], enabled: () => configured },
+  { key: () => ['catalog-products', filters.value, query.value, offset.value], watch: [query, filters, offset], enabled: () => configured },
 )
 
 const activeCount = computed(() => activeFilterCount(filters.value))
@@ -139,6 +140,8 @@ function clearFilter(key: keyof CatalogFilters) {
 function clearFilters() {
   filters.value = {}
 }
+
+stepBackFromEmptyPage(() => products.data.value, offset, LIMIT)
 
 const rows = computed(() => products.data.value?.rows ?? [])
 const total = computed(() => products.data.value?.total ?? 0)
@@ -447,6 +450,7 @@ const removalMessage = computed(() => {
         :rows="rows"
         row-key="id"
         :loading="products.loading.value"
+        :stale="products.stale.value"
         :error="error"
         export-name="catalog-products"
         :export-all="exportAll"

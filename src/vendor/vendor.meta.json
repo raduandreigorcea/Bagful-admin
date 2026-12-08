@@ -1,7 +1,7 @@
 {
   "_comment": [
     "Byte-for-byte copies of Bagful modules. Vendored rather than imported because",
-    "this repo is a submodule and must also work as a standalone clone, where",
+    "this repo is its own and must also work as a standalone clone, where",
     "../../src/... does not exist. Same arrangement the catalog importer uses.",
     "",
     "What is vendored here is the DESIGN SYSTEM, not logic. style.css carries the",

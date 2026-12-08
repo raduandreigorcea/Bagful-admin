@@ -56,12 +56,12 @@ const REFRESH_MS = 30_000
 
 
 const configured = catalogConfigured()
-const runs = useQuery((signal) => fetchScrapeRuns(signal), { enabled: () => catalogConfigured() })
+const runs = useQuery((signal) => fetchScrapeRuns(signal), { key: () => ['scrape-runs'], enabled: () => catalogConfigured() })
 
 // The catalog as a whole, under the cards; it moved here from Health with them.
 // Counted by pg_cron every 15 minutes (catalog 020), so it is read once and on
 // Refresh rather than on the 30 second poll: it cannot have changed in between.
-const stats = useQuery((signal) => fetchCatalogStats(signal), { enabled: () => catalogConfigured() })
+const stats = useQuery((signal) => fetchCatalogStats(signal), { key: () => ['catalog-stats'], enabled: () => catalogConfigured() })
 
 function refresh() {
   void runs.refetch()

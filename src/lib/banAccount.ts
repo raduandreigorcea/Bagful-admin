@@ -1,4 +1,5 @@
 import { banClerkUser, unbanClerkUser } from './data/services'
+import { appTarget } from './supabase'
 
 // The one ban. An account is refused twice over: Bagful stops it opening the app
 // (its lists stay), Clerk stops it signing in at all and ends its sessions. There
@@ -19,6 +20,18 @@ export async function banEverywhere(userId: string, reason: string, signal: Abor
 /** Lifts both, in one request. */
 export async function liftEverywhere(userId: string, signal: AbortSignal): Promise<void> {
   await unbanClerkUser(userId, signal)
+}
+
+/**
+ * What a Clerk action has to admit to on any project but production, or ''.
+ *
+ * There is ONE Clerk instance (no domain, so no second one; see Bagful's
+ * CLAUDE.md), while the databases are two. So an account action taken from
+ * development reaches the person's real sign-in, which the project badge alone
+ * suggests it cannot.
+ */
+export function sharedClerkWarning(effect: string): string {
+  return appTarget.value.kind === 'production' ? '' : ` Clerk is shared with production: ${effect}`
 }
 
 export interface BanState {

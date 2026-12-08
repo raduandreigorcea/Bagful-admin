@@ -20,6 +20,7 @@ vi.mock('../src/lib/data/services', async (importOriginal) => ({
   fetchPushSubscribers,
   fetchClerkSummary,
   fetchReplayers: vi.fn().mockResolvedValue([{ userId: 'user_a', replay: true }, { userId: 'user_b', replay: false }]),
+  fetchVersions: vi.fn().mockResolvedValue([]),
   cachedSubscriber,
 }))
 

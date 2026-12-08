@@ -4,11 +4,10 @@ import PageHeader from '../components/PageHeader.vue'
 import PanelCard from '../components/PanelCard.vue'
 import DataTable from '../components/DataTable.vue'
 import StateBlock from '../components/StateBlock.vue'
-import StatTile from '../components/StatTile.vue'
 import FilterBar from '../components/FilterBar.vue'
 import ClerkAccountActions from '../components/ClerkAccountActions.vue'
 import { banState } from '../lib/banAccount'
-import { fetchBannedUsers } from '../lib/data/users'
+import { fetchBannedIds } from '../lib/data/users'
 import StatusPill from '../components/StatusPill.vue'
 import UserChip from '../components/UserChip.vue'
 import { useQuery, describeError } from '../lib/useQuery'
@@ -27,11 +26,9 @@ import { formatDateTime, formatRelative } from '../lib/format'
 // the same on either. A row links to the person's page on the project being
 // read, which says so when that project has never seen them.
 
-const summary = useQuery((signal) => fetchClerkSummary(signal))
+const summary = useQuery((signal) => fetchClerkSummary(signal), { key: () => ['clerk-summary'] })
 // Bagful's side of the one ban, so a row says Banned only when both doors are shut
 // and calls a half-ban what it is. Failing to read it just leaves the rows as Clerk sees them.
-const appBans = useQuery((signal) => fetchBannedUsers(signal))
-const appBannedIds = computed(() => new Set((appBans.data.value ?? []).map((row) => row.user_id)))
 const banOf = (user: ClerkUser) => banState(appBannedIds.value.has(user.id), user.banned)
 
 const problem = computed(() => serviceProblem(summary.error.value))
@@ -45,11 +42,20 @@ const loadError = computed(() => {
 const query = ref('')
 const searching = computed(() => query.value.trim().length > 0)
 const search = useQuery((signal) => searchClerkUsers(query.value.trim(), signal), {
+  key: () => ['clerk-search', query.value.trim()],
   watch: [query],
   enabled: () => searching.value,
 })
 
 const shown = computed(() => (searching.value ? (search.data.value ?? []) : (summary.data.value?.recent ?? [])))
+
+// Asked only about the accounts on screen, however many are banned in all.
+const appBans = useQuery((signal) => fetchBannedIds(shown.value.map((user) => user.id), signal), {
+  key: () => ['banned-ids', shown.value.map((user) => user.id)],
+  watch: [shown],
+  enabled: () => shown.value.length > 0,
+})
+const appBannedIds = computed(() => new Set(appBans.data.value ?? []))
 
 function refreshAll() {
   void appBans.refetch()
@@ -84,56 +90,48 @@ const asUser = (row: unknown) => row as ClerkUser
       <StateBlock state="empty" :title="problem.title" :message="problem.message" />
     </PanelCard>
 
-    <template v-else>
-      <div class="u-band">
-        <div><StatTile label="Accounts" :value="summary.data.value?.total ?? null" :loading="summary.loading.value" /></div>
-        <div><StatTile label="New in 7 days" :value="summary.data.value?.newWeek ?? null" :loading="summary.loading.value" /></div>
-        <div><StatTile label="Active in 7 days" :value="summary.data.value?.activeWeek ?? null" :loading="summary.loading.value" /></div>
+    <PanelCard v-else flush>
+      <div class="u-toolbar">
+        <FilterBar v-model="query" placeholder="Search by email or name" :busy="search.fetching.value" />
       </div>
-
-      <PanelCard flush>
-        <div class="u-toolbar">
-          <FilterBar v-model="query" placeholder="Search by email or name" :busy="search.fetching.value" />
-        </div>
-        <DataTable
-          :columns="columns"
-          :rows="shown"
-          row-key="id"
-          :loading="searching ? search.loading.value : summary.loading.value"
-          :error="searching && search.error.value ? describeError(search.error.value).detail : loadError"
-          :empty-title="searching ? 'No account matches' : 'No accounts'"
-          :empty-message="searching ? 'Try part of an email address, or a first name.' : 'Nobody has signed up to this Clerk instance yet.'"
-        >
-          <template #cell-name="{ row }">
-            <span class="clerk__who">
-              <UserChip :id="asUser(row).id" :name="asUser(row).name" :src="asUser(row).imageUrl" />
-              <StatusPill v-if="banOf(asUser(row))" :tone="banOf(asUser(row))!.tone" :label="banOf(asUser(row))!.label" :title="banOf(asUser(row))!.title" />
-              <StatusPill v-else-if="asUser(row).locked" tone="warn" label="Locked" />
-            </span>
-          </template>
-          <template #cell-email="{ row }">
-            <span class="u-truncate clerk__email">{{ asUser(row).email ?? '' }}</span>
-          </template>
-          <template #cell-methods="{ row }"><MethodBadges :methods="asUser(row).methods" /></template>
-          <template #cell-lastSignInAt="{ row }">
-            <time v-if="asUser(row).lastSignInAt" :title="formatDateTime(asUser(row).lastSignInAt)">
-              {{ formatRelative(asUser(row).lastSignInAt) }}
-            </time>
-            <span v-else class="u-muted">Never</span>
-          </template>
-          <template #cell-actions="{ row }">
-            <div class="clerk__actions">
-              <ClerkAccountActions :user="asUser(row)" @changed="refreshAll" />
-            </div>
-          </template>
-          <template #cell-createdAt="{ row }">
-            <time v-if="asUser(row).createdAt" :title="formatDateTime(asUser(row).createdAt)">
-              {{ formatRelative(asUser(row).createdAt) }}
-            </time>
-          </template>
-        </DataTable>
-      </PanelCard>
-    </template>
+      <DataTable
+        :columns="columns"
+        :rows="shown"
+        row-key="id"
+        :loading="searching ? search.loading.value : summary.loading.value"
+        :error="searching && search.error.value ? describeError(search.error.value).detail : loadError"
+        :empty-title="searching ? 'No account matches' : 'No accounts'"
+        :empty-message="searching ? 'Try part of an email address, or a first name.' : 'Nobody has signed up to this Clerk instance yet.'"
+      >
+        <template #cell-name="{ row }">
+          <span class="clerk__who">
+            <UserChip :id="asUser(row).id" :name="asUser(row).name" :src="asUser(row).imageUrl" />
+            <StatusPill v-if="banOf(asUser(row))" :tone="banOf(asUser(row))!.tone" :label="banOf(asUser(row))!.label" :title="banOf(asUser(row))!.title" />
+            <StatusPill v-else-if="asUser(row).locked" tone="warn" label="Locked" />
+          </span>
+        </template>
+        <template #cell-email="{ row }">
+          <span class="u-truncate clerk__email">{{ asUser(row).email ?? (asUser(row).emailHidden ? 'Owners only' : '') }}</span>
+        </template>
+        <template #cell-methods="{ row }"><MethodBadges :methods="asUser(row).methods" /></template>
+        <template #cell-lastSignInAt="{ row }">
+          <time v-if="asUser(row).lastSignInAt" :title="formatDateTime(asUser(row).lastSignInAt)">
+            {{ formatRelative(asUser(row).lastSignInAt) }}
+          </time>
+          <span v-else class="u-muted">Never</span>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="clerk__actions">
+            <ClerkAccountActions :user="asUser(row)" @changed="refreshAll" />
+          </div>
+        </template>
+        <template #cell-createdAt="{ row }">
+          <time v-if="asUser(row).createdAt" :title="formatDateTime(asUser(row).createdAt)">
+            {{ formatRelative(asUser(row).createdAt) }}
+          </time>
+        </template>
+      </DataTable>
+    </PanelCard>
   </div>
 </template>
 

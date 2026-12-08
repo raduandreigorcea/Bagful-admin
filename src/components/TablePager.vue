@@ -74,8 +74,7 @@ const goToPage = (n: number) => emit('go', (n - 1) * props.limit)
          and this said "No rows / Page 1 / 1" in both cases -- so the first load
          of every table in the tool reported, definitively, that the database
          held nothing, a second before it filled with rows. That is the same
-         mistake the data layer takes such care to avoid elsewhere: it is why
-         Metric has an Unavailable arm and why CatalogShape carries `truncated`.
+         mistake the Health page avoids with its `unknown` reachability.
          Not knowing yet and knowing there is nothing are different answers, and
          only one of them is worth reporting.
     

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, type PropType } from 'vue'
+import { computed, ref, type PropType } from 'vue'
 import { initialOf } from '../lib/format'
 
 // One person's photo, at one size, everywhere.
@@ -41,11 +41,16 @@ const tint = computed(() => {
   return `var(--chart-${(hash % 4) + 1})`
 })
 
+// An address that does not load would leave a blank circle, so it falls back to
+// the initial too. The failed address is kept rather than a flag: a table reuses
+// this component for another person, whose photo deserves its own try.
+const failed = ref<string | null>(null)
+
 const style = computed(() => ({ '--av-size': `${props.size}px`, '--av-tint': tint.value }))
 </script>
 
 <template>
-  <img v-if="src" class="av" :src="src" alt="" loading="lazy" :style="style" />
+  <img v-if="src && src !== failed" class="av" :src="src" alt="" loading="lazy" :style="style" @error="failed = src" />
   <span v-else class="av av--initial" :style="style" aria-hidden="true">{{ initialOf(name) }}</span>
 </template>
 
@@ -56,8 +61,7 @@ const style = computed(() => ({ '--av-size': `${props.size}px`, '--av-tint': tin
   border-radius: var(--radius-pill);
   flex: none;
   object-fit: cover;
-  /* Something to sit under a photo that is still loading, or that 404s, so the
-     row does not reflow around a zero-height image. */
+  /* Something to sit under a photo that is still loading. */
   background: var(--bg-surface-alt);
 }
 

@@ -10,6 +10,7 @@ import ErrorBoundary from './components/ErrorBoundary.vue'
 import ProjectSwitcher from './components/ProjectSwitcher.vue'
 import BrandMark from './components/BrandMark.vue'
 import { activeProject, appTarget, useSupabaseAuthBridge } from './lib/supabase'
+import { clearQueryCache, pendingQueries } from './lib/useQuery'
 import { useSignOut } from './lib/useSignOut'
 import { useAdminCheck } from './lib/useAdminCheck'
 
@@ -23,6 +24,10 @@ import { useAdminCheck } from './lib/useAdminCheck'
 // an admin gets a sentence instead of a wall of failed panels.
 
 const { isLoaded, isSignedIn } = useAuth()
+// The next person to sign in on this tab must not be shown what this one read.
+watch(isSignedIn, (signedIn) => {
+  if (signedIn === false) clearQueryCache()
+})
 const { user } = useUser()
 
 /**
@@ -121,8 +126,11 @@ watch(
 watch(() => route.fullPath, () => { navOpen.value = false })
 
 // Switching project is not a filter, it is a different database with the same
-// schema. Three things have to happen, and none of them is optional:
+// schema. Four things have to happen, and none of them is optional:
 watch(activeProject, () => {
+  // 0. Forget what the other database answered, before any view asks again.
+  clearQueryCache()
+
   // 1. Re-ask. Being an admin on one project says nothing about the other, and
   //    the answer decides whether the shell renders at all.
   void checkAdmin()
@@ -246,6 +254,7 @@ watch(activeProject, () => {
 
   <!-- The tool. -->
   <div v-else class="shell" :class="{ 'shell--collapsed': navCollapsed }">
+    <div v-if="pendingQueries > 0" class="loadbar" role="progressbar" aria-label="Loading"></div>
     <!-- First stop for Tab: past the thirteen links of the rail. -->
     <a class="skip" href="#main" @click.prevent="mainEl?.focus()">Skip to content</a>
 
@@ -282,10 +291,12 @@ watch(activeProject, () => {
            leave the sidebar, the breadcrumbs and the project switcher usable,
            because they are the way off the broken page. -->
       <ErrorBoundary>
-        <!-- Keyed by project so a switch remounts the view. See the watcher
-             above for why that is load-bearing rather than tidiness. -->
-        <RouterView v-slot="{ Component }">
-          <component :is="Component" :key="activeProject" />
+        <!-- Keyed by project so a switch remounts the view (see the watcher
+             above), and by path so one record's page is never reused for the
+             next: the old name would stay on screen over buttons that already
+             act on the new id, with its open dialog and typed reason. -->
+        <RouterView v-slot="{ Component, route: shown }">
+          <component :is="Component" :key="`${activeProject}:${shown.path}`" />
         </RouterView>
       </ErrorBoundary>
     </main>
@@ -295,6 +306,41 @@ watch(activeProject, () => {
 </template>
 
 <style scoped>
+/* Shows after a moment, so an instant answer draws nothing. */
+.loadbar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 100;
+  background: linear-gradient(90deg, transparent, var(--color-primary), transparent) 0 0 / 40% 100% no-repeat;
+  opacity: 0;
+  animation:
+    loadbar-in 0s linear 0.15s forwards,
+    loadbar-move 1.1s ease-in-out infinite;
+}
+
+@keyframes loadbar-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loadbar-move {
+  from {
+    background-position: -66% 0;
+  }
+  to {
+    background-position: 166% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadbar {
+    background: var(--color-primary);
+    animation: loadbar-in 0s linear 0.15s forwards;
+  }
+}
+
 .boot {
   display: grid;
   place-items: center;

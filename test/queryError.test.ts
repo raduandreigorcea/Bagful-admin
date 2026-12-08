@@ -79,3 +79,12 @@ describe('a failure that passes on its own', () => {
     expect(rendered.detail).toContain('statement timeout')
   })
 })
+
+describe('a refusal names the right list of admins', () => {
+  const refused = (rpc: string) => Object.assign(new Error(`${rpc}: not an admin`), { code: '42501' })
+
+  it('points at the catalog project for a catalog function', () => {
+    expect(describeError(refused('catalog_admin_products')).detail).toContain('catalog_admins')
+    expect(describeError(refused('admin_overview')).detail).toContain('public.admin_users')
+  })
+})

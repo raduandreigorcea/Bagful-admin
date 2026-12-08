@@ -130,6 +130,18 @@ describe('CatalogFormDialog', () => {
     expect(wrapper.findAll('.cf__label').map((l) => l.text())).toContain('Barcode')
   })
 
+  // null means "leave it alone" to the RPC, so an emptied brand has to arrive as ''.
+  it('clears a brand that was emptied on an edit', async () => {
+    const wrapper = mountDialog(product())
+    await wrapper.vm.$nextTick()
+
+    const brand = wrapper.findAll('input').find((i) => (i.element as HTMLInputElement).value === 'Acme')!
+    await brand.setValue('')
+    await wrapper.find('form').trigger('submit')
+
+    expect(submitted(wrapper)).toMatchObject({ brand: '' })
+  })
+
   it('refuses to submit with no name', async () => {
     const wrapper = mountDialog(null)
     await wrapper.vm.$nextTick()

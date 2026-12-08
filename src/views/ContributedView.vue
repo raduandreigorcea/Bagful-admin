@@ -24,10 +24,11 @@ import {
   type ContributedScope,
   type ProductDraft,
 } from '../lib/data/contributed'
-import { formatCount, formatDateTime, formatRelative } from '../lib/format'
+import { formatCount, formatDateTime, formatRelative, fold } from '../lib/format'
 import { collectPages } from '../lib/csv'
 import { removeEach } from '../lib/bulkRemove'
 import { useRowSelection } from '../lib/useRowSelection'
+import { stepBackFromEmptyPage } from '../lib/useTableState'
 import type { CatalogMissRow, LocalProductRow } from '../lib/data/types'
 import type { Column } from '../lib/uiTypes'
 
@@ -71,14 +72,13 @@ const products = useQuery(
       },
       signal,
     ),
-  { watch: [query, scope, offset], enabled: () => !onMisses.value },
+  { key: () => ['contributed', query.value, scope.value, offset.value], watch: [query, scope, offset], enabled: () => !onMisses.value },
 )
 
-const misses = useQuery((signal) => fetchCatalogMisses(signal), { enabled: () => onMisses.value })
+const misses = useQuery((signal) => fetchCatalogMisses(signal), { key: () => ['catalog-misses'], enabled: () => onMisses.value })
 // The RPC takes a limit and nothing else, so the search is done here on the rows
 // already loaded: it narrows the top 100, it does not look beyond them.
 const missQuery = ref('')
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const missRows = computed(() => {
   const needle = fold(missQuery.value.trim())
   return (
@@ -92,6 +92,8 @@ const missError = computed(() => (misses.error.value ? describeError(misses.erro
 
 /** Whichever tab is showing, for the header's refresh and busy light. */
 const active = computed(() => (onMisses.value ? misses : products))
+
+stepBackFromEmptyPage(() => products.data.value, offset, LIMIT)
 
 const rows = computed(() => products.data.value?.rows ?? [])
 const total = computed(() => products.data.value?.total ?? 0)
@@ -363,6 +365,7 @@ const SEGMENTS = [
         :rows="rows"
         row-key="id"
         :loading="products.loading.value"
+        :stale="products.stale.value"
         :error="error"
         export-name="contributed-products"
         :export-all="exportAll"

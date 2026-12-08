@@ -134,9 +134,9 @@ export async function probeProjects(signal: AbortSignal): Promise<ProbeResult[]>
  * resolved, and after the probe query itself failed and left the data null.
  *
  * On the one page whose entire job is to say when something is wrong, silence
- * must not be reported as health. `unknown` is a first-class answer here for
- * the same reason Unavailable is a type in ./types.ts: "not measured" and
- * "measured and fine" are different claims, and only one is good news.
+ * must not be reported as health. `unknown` is a first-class answer: "not
+ * measured" and "measured and fine" are different claims, and only one is good
+ * news.
  */
 export type Reachability = 'unknown' | 'ok' | 'degraded'
 

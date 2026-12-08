@@ -164,10 +164,19 @@ export async function restoreList(id: string, signal: AbortSignal): Promise<void
   if (error) queryError('admin_restore_list', error)
 }
 
-export async function fetchDeletedLists(signal: AbortSignal): Promise<DeletedListRow[]> {
+export async function fetchDeletedLists(
+  params: { query?: string; limit?: number; offset?: number },
+  signal: AbortSignal,
+): Promise<Page<DeletedListRow>> {
+  const offset = params.offset ?? 0
   const { data, error } = await getAppSupabase()
-    .rpc('admin_deleted_lists')
+    .rpc('admin_deleted_lists', {
+      p_query: params.query?.trim() || null,
+      p_limit: params.limit ?? 50,
+      p_offset: offset,
+    })
     .abortSignal(signal)
   if (error) queryError('admin_deleted_lists', error)
-  return (data ?? []) as DeletedListRow[]
+  const rows = (data ?? []) as (DeletedListRow & { total_count: number })[]
+  return { rows, total: rows[0]?.total_count ?? 0, offset }
 }

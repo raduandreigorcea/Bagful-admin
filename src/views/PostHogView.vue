@@ -26,7 +26,7 @@ import { formatCompact, formatCount, formatDayMonth } from '../lib/format'
 
 const POSTHOG_DASHBOARD = DASHBOARDS.posthog.href
 
-const activity = useQuery((signal) => fetchPostHogActivity(signal))
+const activity = useQuery((signal) => fetchPostHogActivity(signal), { key: () => ['posthog-activity'] })
 
 // Session recordings are not listed here: they replay as masked wireframes (the
 // app masks all text and inputs), so a list of them only adds noise. Watch them

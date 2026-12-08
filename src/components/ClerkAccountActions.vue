@@ -2,6 +2,7 @@
 import { computed, ref, type PropType } from 'vue'
 import { useUser } from '@clerk/vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import { sharedClerkWarning } from '../lib/banAccount'
 import { impersonateClerkUser, revokeClerkSessions, type ClerkUser } from '../lib/data/services'
 
 // What an admin can do to an account's SESSIONS, wherever an account is shown.
@@ -118,7 +119,7 @@ function closeNotice() {
   <ConfirmDialog
     :open="pending !== null"
     :title="dialog?.title ?? ''"
-    :message="dialog ? `${dialog.message}` : ''"
+    :message="dialog ? dialog.message + sharedClerkWarning(pending === 'sessions' ? 'this signs them out there too.' : 'this is their real account.') : ''"
     :confirm-label="dialog?.confirm ?? 'Confirm'"
     :tone="dialog?.tone ?? 'primary'"
     :busy="busy"

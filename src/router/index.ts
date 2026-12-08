@@ -184,8 +184,8 @@ router.afterEach((to) => {
 //
 // So: detect that specific failure and reload into the requested route. A
 // reload is safe here because nothing in this tool holds unsaved state -- it is
-// a read-only dashboard apart from grant and revoke, both of which are
-// single-click confirmed actions that complete before anything navigates.
+// every write is a single confirmed click that finishes before anything
+// navigates, and the product forms are the only thing with typed state to lose.
 export function isChunkLoadFailure(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error)
   return (

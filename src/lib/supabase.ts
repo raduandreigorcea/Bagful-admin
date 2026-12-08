@@ -192,13 +192,25 @@ const RETRY_DELAYS_MS = [250, 750]
 // that only read, named one by one: forgetting a new read costs a retry, whereas
 // forgetting a new write on a denylist would run it twice.
 const READ_RPC =
-  /^(is_admin|catalog_stats|admin_(lists|list_detail|list_users|list_admins|deleted_lists|overview|activity_series|health|event_digest|security_events|rate_limits|local_products|user_detail|banned_users)|catalog_admin_(products|near_duplicates|merges|run_listings))$/
+  /^(is_admin|catalog_stats|admin_(lists|list_detail|list_users|list_admins|deleted_lists|catalog_misses|overview|activity_series|health|event_digest|security_events|rate_limits|local_products|user_detail|banned_users)|catalog_admin_(products|near_duplicates|merges|run_listings))$/
 
-export function isSafeToRepeat(url: RequestInfo | URL, method: string): boolean {
+// The edge function takes reads and actions on one path, told apart by the body: an
+// action carries `action`. A repeated one can send a second push or mint a second
+// impersonation link, so anything not plainly a read is left alone.
+function isServiceRead(body: unknown): boolean {
+  if (typeof body !== 'string') return false
+  try {
+    return !('action' in (JSON.parse(body) as object))
+  } catch {
+    return false
+  }
+}
+
+export function isSafeToRepeat(url: RequestInfo | URL, method: string, body?: unknown): boolean {
   if (method === 'GET' || method === 'HEAD') return true
   if (method !== 'POST') return false
   const path = new URL(typeof url === 'string' || url instanceof URL ? url : url.url).pathname
-  if (path === '/functions/v1/admin-services') return true
+  if (path === '/functions/v1/admin-services') return isServiceRead(body)
   const rpc = /^\/rest\/v1\/rpc\/([^/]+)$/.exec(path)
   return Boolean(rpc && READ_RPC.test(rpc[1]))
 }
@@ -207,7 +219,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function fetchWithRetry(url: RequestInfo | URL, options: RequestInit = {}): Promise<Response> {
   const method = (options.method || 'GET').toUpperCase()
-  const retriable = isSafeToRepeat(url, method)
+  const retriable = isSafeToRepeat(url, method, options.body)
   let init = options
   let refreshed = false
   for (let attempt = 0; ; attempt++) {

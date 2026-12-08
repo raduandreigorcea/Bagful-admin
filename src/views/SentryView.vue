@@ -47,8 +47,8 @@ const segments: Segment[] = [
 ]
 
 // Only the list on screen is fetched, the same rule as the Bans page.
-const issues = useQuery((signal) => fetchSentryIssues(signal), { enabled: () => onIssues.value })
-const feedback = useQuery((signal) => fetchSentryFeedback(signal), { enabled: () => !onIssues.value })
+const issues = useQuery((signal) => fetchSentryIssues(signal), { key: () => ['sentry-issues'], enabled: () => onIssues.value })
+const feedback = useQuery((signal) => fetchSentryFeedback(signal), { key: () => ['sentry-feedback'], enabled: () => !onIssues.value })
 const current = computed(() => (onIssues.value ? issues : feedback))
 
 const problem = computed(() => serviceProblem(current.value.error.value))

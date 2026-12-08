@@ -7,7 +7,14 @@ describe('isSafeToRepeat', () => {
   it('repeats reads: GET, a read RPC, the services function', () => {
     expect(isSafeToRepeat(`${base}/rest/v1/x`, 'GET')).toBe(true)
     expect(isSafeToRepeat(`${base}/rest/v1/rpc/admin_overview`, 'POST')).toBe(true)
-    expect(isSafeToRepeat(`${base}/functions/v1/admin-services`, 'POST')).toBe(true)
+    const read = JSON.stringify({ service: 'sentry', view: 'issues' })
+    expect(isSafeToRepeat(`${base}/functions/v1/admin-services`, 'POST', read)).toBe(true)
+  })
+
+  it('never repeats a service action', () => {
+    const action = JSON.stringify({ service: 'onesignal', action: 'test_push' })
+    expect(isSafeToRepeat(`${base}/functions/v1/admin-services`, 'POST', action)).toBe(false)
+    expect(isSafeToRepeat(`${base}/functions/v1/admin-services`, 'POST')).toBe(false)
   })
 
   it('never repeats a write', () => {

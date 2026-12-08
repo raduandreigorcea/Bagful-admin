@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import UserChip from '../components/UserChip.vue'
 import ListIcon from '../components/ListIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PanelCard from '../components/PanelCard.vue'
 import DataTable from '../components/DataTable.vue'
+import TablePager from '../components/TablePager.vue'
 import StateBlock from '../components/StateBlock.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import BanAccountDialog from '../components/BanAccountDialog.vue'
@@ -17,10 +18,11 @@ import {
   restoreList,
   type DeletedListRow,
 } from '../lib/data/lists'
-import { fetchBannedUsers } from '../lib/data/users'
+import { fetchBannedIds, fetchBannedUsers } from '../lib/data/users'
 import { fetchClerkBanned } from '../lib/data/services'
-import { liftEverywhere } from '../lib/banAccount'
+import { liftEverywhere, sharedClerkWarning } from '../lib/banAccount'
 import { mergeBans, type BanRow } from '../lib/bans'
+import { stepBackFromEmptyPage } from '../lib/useTableState'
 import type { Column } from '../lib/uiTypes'
 import { formatCount, formatDateTime, formatRelative } from '../lib/format'
 
@@ -59,7 +61,16 @@ function setScope(next: string) {
   scope.value = next === 'lists' ? 'lists' : 'people'
   // A search for a person means nothing in the list of lists.
   filter.value = ''
+  offset.value = 0
 }
+
+// A page at a time, searched by the database: abuse arrives in volume, and both of
+// these only ever grow.
+const LIMIT = 50
+const filter = ref('')
+const offset = ref(0)
+watch(filter, () => (offset.value = 0))
+const params = () => ({ query: filter.value, limit: LIMIT, offset: offset.value })
 
 // Only the list on screen is fetched. Both used to run on mount, which was
 // worth it while the segments carried counts and needed both answers; they do
@@ -70,49 +81,73 @@ function setScope(next: string) {
 // a list is hidden and runs when one is shown, and it keeps whatever it already
 // fetched, so coming back shows the old rows while they are re-read rather than
 // an empty table.
-const appBans = useQuery((signal) => fetchBannedUsers(signal), {
+const appBans = useQuery((signal) => fetchBannedUsers(params(), signal), {
+  key: () => ['banned-users', params()],
+  watch: [filter, offset],
   enabled: () => onPeople.value,
 })
 // Clerk's side of the same bans. Allowed to fail without taking the page down: it
 // is owners only, and a project with no Clerk key answers not_configured. Then the
 // table is the app's bans alone, as it was before this was read.
 const clerkBans = useQuery((signal) => fetchClerkBanned(signal), {
+  key: () => ['clerk-banned'],
   enabled: () => onPeople.value,
 })
-const banned = {
-  data: computed(() => (appBans.data.value === null ? null : mergeBans(appBans.data.value, clerkBans.data.value ?? []))),
-  loading: appBans.loading,
-  error: appBans.error,
-  refetch: () => Promise.all([appBans.refetch(), clerkBans.refetch()]),
-}
-const deleted = useQuery((signal) => fetchDeletedLists(signal), {
-  enabled: () => !onPeople.value,
+const clerkUsers = computed(() => clerkBans.data.value?.users ?? [])
+const clerkPartial = computed(() => clerkBans.data.value?.complete === false)
+// Which of Clerk's bans the app holds too. A page of the app's bans cannot say:
+// one that is on page three is not a Clerk-only ban.
+const heldHere = useQuery((signal) => fetchBannedIds(clerkUsers.value.map((user) => user.id), signal), {
+  key: () => ['banned-ids', clerkUsers.value.map((user) => user.id)],
+  watch: [clerkUsers],
+  enabled: () => onPeople.value && clerkUsers.value.length > 0,
 })
-const page = useQueryGroup([appBans, clerkBans, deleted])
 
-// Searching is done here, over what is already loaded: both RPCs return every
-// row, so there is nothing for a server round trip to narrow.
-const filter = ref('')
 const needle = computed(() => filter.value.trim().toLowerCase())
 const matches = (...fields: (string | null | undefined)[]) =>
   !needle.value || fields.some((field) => field?.toLowerCase().includes(needle.value))
 
-const bannedRows = computed(() =>
-  (banned.data.value ?? []).filter((row) =>
-    matches(row.display_name, row.reason, row.user_id, row.banned_by_name),
-  ),
-)
-const deletedRows = computed(() =>
-  (deleted.data.value ?? []).filter((row) => matches(row.name)),
-)
+// Bans made only in Clerk sit under the app's, on the first page. Withheld until
+// the app has said which ones are its own.
+const clerkOnly = computed(() => {
+  if (!heldHere.data.value) return []
+  const here = new Set(heldHere.data.value)
+  return clerkUsers.value.filter((user) => !here.has(user.id))
+})
+
+const banned = {
+  data: computed(() => {
+    const page = appBans.data.value
+    if (page === null) return null
+    const onPage = new Set(page.rows.map((row) => row.user_id))
+    const extra = offset.value === 0 ? clerkOnly.value.filter((user) => matches(user.name, user.email, user.id)) : []
+    return mergeBans(page.rows, [...clerkUsers.value.filter((user) => onPage.has(user.id)), ...extra])
+  }),
+  loading: appBans.loading,
+  error: appBans.error,
+  refetch: () => Promise.all([appBans.refetch(), clerkBans.refetch()]),
+}
+const deleted = useQuery((signal) => fetchDeletedLists(params(), signal), {
+  key: () => ['deleted-lists', params()],
+  watch: [filter, offset],
+  enabled: () => !onPeople.value,
+})
+const page = useQueryGroup([appBans, clerkBans, deleted])
+
+const shown = computed(() => (onPeople.value ? appBans.data.value : deleted.data.value))
+const total = computed(() => shown.value?.total ?? 0)
+stepBackFromEmptyPage(() => shown.value, offset, LIMIT)
+
+const bannedRows = computed(() => banned.data.value ?? [])
+const deletedRows = computed(() => deleted.data.value?.rows ?? [])
 
 const banning = ref(false)
 
 // Not `rows.length === 0`: that is also true before the first response, and an
 // empty list and an unanswered query are different answers. Same rule as
 // TablePager's "Counting…".
-const noBans = computed(() => banned.data.value !== null && banned.data.value.length === 0)
-const noneDeleted = computed(() => deleted.data.value !== null && deleted.data.value.length === 0)
+const noBans = computed(() => !needle.value && banned.data.value !== null && banned.data.value.length === 0)
+const noneDeleted = computed(() => !needle.value && deleted.data.value !== null && deleted.data.value.rows.length === 0)
 
 const bannedError = computed(() =>
   banned.error.value ? describeError(banned.error.value).detail : '',
@@ -199,7 +234,7 @@ const dialogMessage = computed(() => {
   const target = pending.value
   if (!target) return ''
   return target.kind === 'user'
-    ? 'Both refusals come off, in Bagful and in Clerk, and they can sign in and open the app again straight away. Their lists and everything in them are untouched, since a ban never removed them.'
+    ? 'Both refusals come off, in Bagful and in Clerk, and they can sign in and open the app again straight away. Their lists and everything in them are untouched, since a ban never removed them.' + sharedClerkWarning('this lets them sign in there again.')
     : 'Its members get it back, along with every item and purchase inside it.'
 })
 
@@ -212,8 +247,7 @@ async function confirmReversal() {
   actionError.value = ''
   try {
     if (target.kind === 'user') {
-      // Both doors, so a ban that was only ever half applied is lifted whole. The
-      // app first: it is the one this page owns.
+      // Both doors, so a ban that was only ever half applied is lifted whole.
       try {
         await liftEverywhere(target.row.user_id, new AbortController().signal)
         pending.value = null
@@ -257,6 +291,9 @@ async function confirmReversal() {
     <PanelCard flush>
 
       <template v-if="onPeople">
+        <p v-if="clerkPartial" class="u-muted ban-partial" role="status">
+          Bans made in Clerk itself are only looked for among its newest accounts. Bans made here are all listed.
+        </p>
         <StateBlock
           v-if="noBans"
           state="empty"
@@ -272,6 +309,7 @@ async function confirmReversal() {
           :rows="bannedRows"
           row-key="user_id"
           :loading="banned.loading.value"
+          :stale="appBans.stale.value"
           :error="bannedError"
           empty-title="No ban matches"
           empty-message="Try part of a name, or a word from the reason."
@@ -340,6 +378,7 @@ async function confirmReversal() {
           :rows="deletedRows"
           row-key="id"
           :loading="deleted.loading.value"
+          :stale="deleted.stale.value"
           :error="deletedError"
           empty-title="No list matches"
           empty-message="Try part of the list's name."
@@ -369,6 +408,15 @@ async function confirmReversal() {
           </template>
         </DataTable>
       </template>
+      <template v-if="total > LIMIT" #footer>
+        <TablePager
+          :total="total"
+          :offset="offset"
+          :limit="LIMIT"
+          :loading="onPeople ? appBans.fetching.value : deleted.fetching.value"
+          @go="offset = $event"
+        />
+      </template>
     </PanelCard>
 
     <BanAccountDialog :open="banning" @close="banning = false" @banned="banned.refetch()" />
@@ -387,6 +435,11 @@ async function confirmReversal() {
 </template>
 
 <style scoped>
+.ban-partial {
+  margin: 0;
+  padding: 0.75rem 1rem 0;
+}
+
 .who {
   display: flex;
   align-items: center;
