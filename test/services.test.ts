@@ -17,6 +17,7 @@ const calls = vi.hoisted(() => ({ name: '', body: null as unknown }))
 const answer = vi.hoisted(() => ({ data: null as unknown, error: null as unknown }))
 
 vi.mock('../src/lib/supabase', () => ({
+  activeProject: { value: 'dev' },
   getAppSupabase: () => ({
     functions: {
       invoke: async (name: string, options: { body: unknown }) => {
@@ -32,6 +33,9 @@ const {
   ServiceUnavailable,
   fetchClerkUser,
   fetchPushNotifications,
+  fetchPushSubscribers,
+  fetchReplayers,
+  fetchVersions,
   fetchSentryIssues,
   methodsLabel,
   deviceLabel,
@@ -252,5 +256,27 @@ describe('recentCount', () => {
     expect(recentCount(activity, 'search_performed', 30)).toBe(10)
     expect(recentCount(activity, 'other', 1)).toBe(10)
     expect(recentCount(activity, 'missing', 7)).toBe(0)
+  })
+})
+
+describe('asking about people whose id is not a Clerk id', () => {
+  const real = 'user_' + 'a'.repeat(12)
+  const signal = () => new AbortController().signal
+
+  it('leaves them out instead of having the whole page refused', async () => {
+    calls.name = ''
+    answer.data = { data: [] }
+    answer.error = null
+    await fetchPushSubscribers(['mock_ana', real], signal())
+    expect(calls.body).toMatchObject({ view: 'subscribers', userIds: [real] })
+    await fetchVersions(['mock_dan', real], signal())
+    expect(calls.body).toMatchObject({ view: 'versions', userIds: [real] })
+  })
+
+  it('does not ask at all when none of them is real', async () => {
+    calls.name = ''
+    await expect(fetchReplayers(['mock_ana'], signal())).resolves.toEqual([])
+    await expect(fetchPushSubscribers(['mock_ana'], signal())).resolves.toEqual([])
+    expect(calls.name).toBe('')
   })
 })

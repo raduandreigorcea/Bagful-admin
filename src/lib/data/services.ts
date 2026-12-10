@@ -197,14 +197,22 @@ try {
   // Storage blocked or garbled: start empty.
 }
 
+// The function refuses a whole request for one id that is not a Clerk id, and a
+// development database holds test accounts whose ids are made up. Left in, one of
+// them blanks the notification, version and telemetry columns for the page.
+const CLERK_ID = /^user_[A-Za-z0-9]{10,64}$/
+const clerkIds = (ids: string[]): string[] => ids.filter((id) => CLERK_ID.test(id))
+
 /** Whether each of these people (at most 50) recorded a session in the last 30 days, i.e. has Session replay on. */
-export function fetchReplayers(userIds: string[], signal: AbortSignal): Promise<{ userId: string; replay: boolean }[]> {
-  return ask({ service: 'posthog', view: 'replayers', userIds }, signal)
+export async function fetchReplayers(userIds: string[], signal: AbortSignal): Promise<{ userId: string; replay: boolean }[]> {
+  const ids = clerkIds(userIds)
+  return ids.length ? ask({ service: 'posthog', view: 'replayers', userIds: ids }, signal) : []
 }
 
 /** The app version each of these people (at most 50) last reported to PostHog; people it never heard from are left out. */
-export function fetchVersions(userIds: string[], signal: AbortSignal): Promise<{ userId: string; version: string }[]> {
-  return ask({ service: 'posthog', view: 'versions', userIds }, signal)
+export async function fetchVersions(userIds: string[], signal: AbortSignal): Promise<{ userId: string; version: string }[]> {
+  const ids = clerkIds(userIds)
+  return ids.length ? ask({ service: 'posthog', view: 'versions', userIds: ids }, signal) : []
 }
 
 /**
@@ -229,7 +237,9 @@ export async function fetchPushSubscribers(userIds: string[], signal: AbortSigna
   // Taken before the await: a switch while it is in flight must not file the
   // answer under the project it did not come from.
   const project = activeProject.value
-  const answers = await ask<PushSubscriber[]>({ service: 'onesignal', view: 'subscribers', userIds }, signal)
+  const ids = clerkIds(userIds)
+  if (ids.length === 0) return []
+  const answers = await ask<PushSubscriber[]>({ service: 'onesignal', view: 'subscribers', userIds: ids }, signal)
   for (const answer of answers) lastSubscribers.set(`${project}:${answer.userId}`, answer)
   try {
     // ponytail: newest 200 people; a bigger roster just warms less of the cache.
