@@ -1,3 +1,4 @@
+import { activeProject } from '../supabase'
 import { fetchUserDetail } from './users'
 
 // The little that a hover card says about a person, asked for once per id.
@@ -18,11 +19,13 @@ export interface UserCard {
   isAdmin: boolean
 }
 
+// Keyed by project too: the same person has a different row in each database.
 const cards = new Map<string, Promise<UserCard | null>>()
 
 /** Null when the account has no profile in this project any more. */
 export function loadUserCard(userId: string): Promise<UserCard | null> {
-  const known = cards.get(userId)
+  const key = `${activeProject.value}:${userId}`
+  const known = cards.get(key)
   if (known) return known
 
   // Its own signal, not the hover's: leaving the card must not cancel a request
@@ -38,8 +41,8 @@ export function loadUserCard(userId: string): Promise<UserCard | null> {
         }
       : null,
   )
-  cards.set(userId, pending)
-  pending.catch(() => cards.delete(userId))
+  cards.set(key, pending)
+  pending.catch(() => cards.delete(key))
   return pending
 }
 

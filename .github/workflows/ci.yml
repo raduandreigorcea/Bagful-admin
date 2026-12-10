@@ -9,9 +9,8 @@ name: CI
 # reads across every list in the production database, and the only one of
 # the three whose screens can ban a user or delete a list.
 #
-# The parent repo cannot stand in for this. It pins a submodule commit, so a
-# job there would test whatever commit happened to be pinned, and only when the
-# parent changed — never the pull request that introduced the regression.
+# The parent repo cannot stand in for this: it ignores this folder, which is its
+# own repository, so its CI never sees these files.
 
 on:
   push:

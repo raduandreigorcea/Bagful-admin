@@ -2,7 +2,7 @@
 import { ref, type PropType } from 'vue'
 import { useModal } from '../lib/useModal'
 
-// The confirmation, for the two writes this tool can make.
+// The confirmation, for every write that asks first.
 //
 // It names the target rather than asking an abstract question. "Remove admin
 // access?" is answerable without knowing whose, which is exactly how the wrong
@@ -67,7 +67,7 @@ useModal({
 
       <slot />
 
-      <p v-if="error" class="confirm__error">{{ error }}</p>
+      <p v-if="error" class="confirm__error" role="alert">{{ error }}</p>
 
       <div class="confirm__actions">
         <button

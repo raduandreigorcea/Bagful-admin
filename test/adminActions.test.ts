@@ -16,7 +16,7 @@ vi.mock('../src/lib/supabase', () => ({
 const { deleteList, restoreList, fetchDeletedLists } = await import(
   '../src/lib/data/lists'
 )
-const { banUser, unbanUser, fetchBannedUsers } = await import('../src/lib/data/users')
+const { fetchBannedUsers } = await import('../src/lib/data/users')
 
 function resolving(data: unknown = null, error: unknown = null) {
   abortSignal.mockResolvedValue({ data, error })
@@ -42,13 +42,13 @@ describe('list deletion calls', () => {
     // A view that has to guard against null AND empty is a view with two empty
     // states, and one of them will be wrong.
     resolving(null)
-    await expect(fetchDeletedLists(signal())).resolves.toEqual([])
+    await expect(fetchDeletedLists({}, signal())).resolves.toMatchObject({ rows: [], total: 0 })
   })
 
   it('passes the abort signal through to PostgREST', async () => {
     resolving([])
     const s = signal()
-    await fetchDeletedLists(s)
+    await fetchDeletedLists({}, s)
     expect(abortSignal).toHaveBeenCalledWith(s)
   })
 
@@ -62,44 +62,18 @@ describe('list deletion calls', () => {
 })
 
 describe('ban calls', () => {
-  it('passes the reason through', async () => {
-    // The reason is the whole audit value of a ban. Dropping it leaves a
-    // security_events row that records something happened and not why.
-    resolving()
-    await banUser('user_2abc', 'spam', signal())
-    expect(rpc).toHaveBeenCalledWith('admin_ban_user', {
-      p_user_id: 'user_2abc',
-      p_reason: 'spam',
-    })
-  })
-
-  it('sends an empty reason as an empty string, not undefined', async () => {
-    // p_reason has no default in the SQL, so undefined would be a 404 on
-    // argument resolution rather than a ban with no stated reason.
-    resolving()
-    await banUser('user_2abc', '', signal())
-    expect(rpc).toHaveBeenCalledWith('admin_ban_user', { p_user_id: 'user_2abc', p_reason: '' })
-  })
-
-  it('unbans by user id', async () => {
-    resolving()
-    await unbanUser('user_2abc', signal())
-    expect(rpc).toHaveBeenCalledWith('admin_unban_user', { p_user_id: 'user_2abc' })
-  })
-
-  it('lists the banned with no arguments at all', async () => {
-    // admin_banned_users() takes none. Passing an empty object would still
-    // resolve, but a later argument added in the SQL and not here would fail as
-    // a 404 naming neither -- so the call shape is asserted like the rest.
+  it('asks for one page of the banned, searched by the database', async () => {
+    // The argument names are the contract: one the SQL does not have is a 404
+    // naming neither, so the call shape is asserted like the rest.
     resolving([])
-    await fetchBannedUsers(signal())
-    expect(rpc).toHaveBeenCalledWith('admin_banned_users')
+    await fetchBannedUsers({ query: ' spam ', offset: 50 }, signal())
+    expect(rpc).toHaveBeenCalledWith('admin_banned_users', { p_query: 'spam', p_limit: 50, p_offset: 50 })
   })
 
   it('returns an empty list rather than null when nobody is banned', async () => {
     // Same rule as fetchDeletedLists: a view that has to guard against
     // null AND empty is a view with two empty states, and one will be wrong.
     resolving(null)
-    await expect(fetchBannedUsers(signal())).resolves.toEqual([])
+    await expect(fetchBannedUsers({}, signal())).resolves.toMatchObject({ rows: [], total: 0 })
   })
 })

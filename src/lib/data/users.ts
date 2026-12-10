@@ -150,7 +150,7 @@ export async function fetchAdmins(signal: AbortSignal): Promise<AdminRow[]> {
 }
 
 /**
- * Grant and revoke: the only two writes this dashboard can make.
+ * Grant and revoke.
  *
  * No abort signal on either. Aborting a mutation does not un-apply it, it only
  * throws away the confirmation, which is how an interface ends up disagreeing
@@ -182,20 +182,6 @@ export async function fetchIsAdmin(): Promise<boolean> {
 // one on every boot. admin_ban_user sets profiles.banned_at and those upserts
 // then refuse. Memberships are deliberately left alone -- see the RPC.
 
-export async function banUser(userId: string, reason: string, signal: AbortSignal): Promise<void> {
-  const { error } = await getAppSupabase()
-    .rpc('admin_ban_user', { p_user_id: userId, p_reason: reason })
-    .abortSignal(signal)
-  if (error) queryError('admin_ban_user', error)
-}
-
-export async function unbanUser(userId: string, signal: AbortSignal): Promise<void> {
-  const { error } = await getAppSupabase()
-    .rpc('admin_unban_user', { p_user_id: userId })
-    .abortSignal(signal)
-  if (error) queryError('admin_unban_user', error)
-}
-
 /** One row of the Bans view's people table. */
 export interface BannedUserRow {
   user_id: string
@@ -222,10 +208,29 @@ export interface BannedUserRow {
   banned_by_image_url: string | null
 }
 
-export async function fetchBannedUsers(signal: AbortSignal): Promise<BannedUserRow[]> {
+/** One page of the bans, newest first, searched by name, id, reason or who gave it. */
+export async function fetchBannedUsers(
+  params: { query?: string; limit?: number; offset?: number },
+  signal: AbortSignal,
+): Promise<Page<BannedUserRow>> {
+  const offset = params.offset ?? 0
   const { data, error } = await getAppSupabase()
-    .rpc('admin_banned_users')
+    .rpc('admin_banned_users', {
+      p_query: params.query?.trim() || null,
+      p_limit: params.limit ?? 50,
+      p_offset: offset,
+    })
     .abortSignal(signal)
   if (error) queryError('admin_banned_users', error)
-  return (data ?? []) as BannedUserRow[]
+  const rows = (data ?? []) as (BannedUserRow & { total_count: number })[]
+  return { rows, total: rows[0]?.total_count ?? 0, offset }
+}
+
+/** Which of these accounts Bagful itself refuses. For lists of people that came from Clerk. */
+export async function fetchBannedIds(ids: string[], signal: AbortSignal): Promise<string[]> {
+  const { data, error } = await getAppSupabase()
+    .rpc('admin_banned_users', { p_ids: ids, p_limit: 2000 })
+    .abortSignal(signal)
+  if (error) queryError('admin_banned_users', error)
+  return ((data ?? []) as BannedUserRow[]).map((row) => row.user_id)
 }

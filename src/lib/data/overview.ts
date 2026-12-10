@@ -1,14 +1,8 @@
 import { getAppSupabase } from '../supabase'
-import type { RangeKey, TimeRange } from '../timeRange'
+import type { TimeRange } from '../timeRange'
 import { previousSinceIso, sinceIso } from '../timeRange'
 import { queryError } from './errors'
-import {
-  unavailable,
-  type ActivityBucket,
-  type Metric,
-  type OverviewPayload,
-  type OverviewWindow,
-} from './types'
+import type { ActivityBucket, OverviewPayload, OverviewWindow } from './types'
 
 // The overview screen's data, and the one place a period-over-period delta is
 // computed.
@@ -84,20 +78,3 @@ export async function fetchActivitySeries(
   return (data ?? []) as ActivityBucket[]
 }
 
-// ─── the one overview tile that has no data behind it ────────────────────────
-//
-// "Searches" is on the overview because it is one of the numbers worth watching.
-// It is also one Bagful does not have: the add-item box calls search_catalog()
-// on the catalog project, which selects rows and returns them, and no row is
-// written anywhere as a result. There is no table to count, no log to parse, and
-// no proxy that is honest -- product adds are a fraction of searches and a very
-// biased one, since they exclude precisely the searches that failed.
-//
-// So the tile says so. See src/lib/data/search.ts for the same treatment applied
-// to a whole section, and for the adjacent signals that ARE real.
-export function searchVolume(_range: RangeKey): Metric<number> {
-  return unavailable(
-    'Searches are not recorded. search_catalog() reads the catalog and writes nothing, so there is no row to count.',
-    'A search_events table in the catalog project, written by search_catalog() on each call.',
-  )
-}

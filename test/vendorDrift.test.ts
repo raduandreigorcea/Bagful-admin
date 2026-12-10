@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 // vendor.meta.json declares its SHA-256 hashes "authoritative" -- naming
 // Bagful's own test/vendorDrift.test.js as the thing that enforces them.
 //
-// That file lives in the PARENT repo. This one is a submodule that must also
+// That file lives in the PARENT repo. This one must also
 // work as a standalone clone, which is the entire reason the files are vendored
 // rather than imported -- and in exactly that mode, nothing was checking them.
 // A guarantee only enforced from somewhere you might not have checked out is

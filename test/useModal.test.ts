@@ -203,3 +203,21 @@ describe('useModal scroll lock', () => {
     expect(document.body.style.overflow).toBe('')
   })
 })
+
+describe('stacked modals', () => {
+  it('hands Escape to the newest one only', async () => {
+    const under = harness()
+    const over = harness()
+
+    press('Escape')
+    expect(over.closed).toHaveBeenCalledTimes(1)
+    expect(under.closed).not.toHaveBeenCalled()
+
+    await over.wrapper.vm.$nextTick()
+    press('Escape')
+    expect(under.closed).toHaveBeenCalledTimes(1)
+
+    under.wrapper.unmount()
+    over.wrapper.unmount()
+  })
+})

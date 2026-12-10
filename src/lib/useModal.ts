@@ -51,6 +51,10 @@ function unlockScroll() {
   if (lockCount === 0) document.body.style.overflow = restoreOverflow
 }
 
+// The open modals, newest last. Every one listens on the document, and without
+// this a single Escape closed all of them and two focus traps fought over Tab.
+const stack: object[] = []
+
 export interface ModalOptions {
   /** Whether the modal is on screen. */
   open: () => boolean
@@ -68,6 +72,7 @@ export interface ModalOptions {
 }
 
 export function useModal(options: ModalOptions): void {
+  const token = {}
   let returnFocusTo: HTMLElement | null = null
   // Whether activate() has run and not yet been undone. Deliberately NOT
   // `options.open()`: closing sets that ref synchronously while the watcher
@@ -105,6 +110,7 @@ export function useModal(options: ModalOptions): void {
   }
 
   function onKeydown(event: KeyboardEvent) {
+    if (stack[stack.length - 1] !== token) return
     if (event.key === 'Escape') {
       if (options.dismissible && !options.dismissible()) return
       event.stopPropagation()
@@ -117,6 +123,7 @@ export function useModal(options: ModalOptions): void {
   function activate() {
     if (active) return
     active = true
+    stack.push(token)
     returnFocusTo = document.activeElement as HTMLElement | null
     document.addEventListener('keydown', onKeydown)
     lockScroll()
@@ -130,6 +137,7 @@ export function useModal(options: ModalOptions): void {
   function deactivate() {
     if (!active) return
     active = false
+    stack.splice(stack.indexOf(token), 1)
     document.removeEventListener('keydown', onKeydown)
     unlockScroll()
     returnFocusTo?.focus?.()

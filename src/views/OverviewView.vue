@@ -17,7 +17,6 @@ import {
   fetchActivitySeries,
   fetchOverview,
   fetchCumulativeWindow,
-  searchVolume,
 } from '../lib/data/overview'
 import { probeProjects } from '../lib/data/health'
 import { fetchPostHogActivity, fetchVersionSpread, recentCount } from '../lib/data/services'
@@ -32,14 +31,15 @@ import { formatCompact, formatCount, formatRelative } from '../lib/format'
 const rangeKey = ref<string>(DEFAULT_RANGE)
 const range = computed(() => resolveRange(rangeKey.value))
 
-const overview = useQuery((signal) => fetchOverview(range.value, signal), { watch: [range] })
+const overview = useQuery((signal) => fetchOverview(range.value, signal), { key: () => ['overview', range.value], watch: [range] })
 // Both windows at once, not the earlier one -- deltaOf() does the subtraction.
 const cumulative = useQuery((signal) => fetchCumulativeWindow(range.value, signal), {
+  key: () => ['cumulative', range.value],
   watch: [range],
 })
-const series = useQuery((signal) => fetchActivitySeries(range.value, signal), { watch: [range] })
-const probes = useQuery((signal) => probeProjects(signal))
-const catalog = useQuery((signal) => fetchCatalogStats(signal), { enabled: () => catalogConfigured() })
+const series = useQuery((signal) => fetchActivitySeries(range.value, signal), { key: () => ['series', range.value], watch: [range] })
+const probes = useQuery((signal) => probeProjects(signal), { key: () => ['probes'] })
+const catalog = useQuery((signal) => fetchCatalogStats(signal), { key: () => ['catalog-stats'], enabled: () => catalogConfigured() })
 
 // All four. `busy` used to watch three of them, so the spinner stopped while
 // the delta and the probes were still in flight.
@@ -84,7 +84,7 @@ const countedEarlier = computed(() => {
 })
 
 // Allowed to fail, like the searches: where PostHog is not connected the card says so.
-const versionSpread = useQuery((signal) => fetchVersionSpread(signal))
+const versionSpread = useQuery((signal) => fetchVersionSpread(signal), { key: () => ['version-spread'] })
 const versionSlices = computed(() =>
   (versionSpread.data.value ?? []).map((row) => ({ key: row.version, label: `v${row.version}`, value: row.people })),
 )
@@ -120,10 +120,10 @@ const catalogCountries = computed(() =>
 )
 
 // The database cannot count searches, but PostHog does (one event per search). Asked
-// separately and allowed to fail: where PostHog is not connected the tile goes back to
-// saying the database does not record them. PostHog keeps 30 days of daily counts, so a
+// separately and allowed to fail: where PostHog is not connected the tile says nothing
+// counted them. PostHog keeps 30 days of daily counts, so a
 // longer window shows 30.
-const posthog = useQuery((signal) => fetchPostHogActivity(signal))
+const posthog = useQuery((signal) => fetchPostHogActivity(signal), { key: () => ['posthog-activity'] })
 const searchDays = computed(() => Math.min(30, Math.max(1, Math.ceil(range.value.hours / 24))))
 const searchCount = computed(() =>
   posthog.data.value ? recentCount(posthog.data.value, 'search_performed', searchDays.value) : null,
@@ -136,7 +136,6 @@ const searchSpark = computed(() => {
   return daily.slice(-Math.max(7, searchDays.value))
 })
 const searchHint = computed(() => `PostHog, last ${searchDays.value} day${searchDays.value === 1 ? '' : 's'}`)
-const searches = searchVolume(DEFAULT_RANGE)
 
 const overviewError = computed(() => describeError(overview.error.value))
 </script>
@@ -222,8 +221,8 @@ const overviewError = computed(() => describeError(overview.error.value))
             spark-color="var(--chart-3)"
             :hint="searchHint"
             :loading="posthog.loading.value"
-            :unrecorded="!posthog.loading.value && searchCount === null && !searches.available"
-            :unrecorded-reason="searches.available ? '' : 'Searches are only counted by PostHog, and it did not answer'"
+            :unrecorded="!posthog.loading.value && searchCount === null"
+            unrecorded-reason="Searches are only counted by PostHog, and it did not answer"
           />
         </div>
       </div>

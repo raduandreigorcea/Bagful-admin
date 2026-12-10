@@ -43,6 +43,8 @@ const props = withDefaults(
     sort?: string
     dir?: 'asc' | 'desc'
     loading?: boolean
+    /** The rows are the previous page's, filter's or range's while the next arrive. */
+    stale?: boolean
     error?: string
     emptyTitle?: string
     emptyMessage?: string
@@ -65,6 +67,7 @@ const props = withDefaults(
     sort: '',
     dir: 'desc',
     loading: false,
+    stale: false,
     error: '',
     emptyTitle: 'Nothing here',
     emptyMessage: '',
@@ -271,7 +274,7 @@ async function exportCsv() {
           </tr>
         </thead>
 
-        <tbody v-if="!showSkeleton && !showEmpty && !error">
+        <tbody v-if="!showSkeleton && !showEmpty && !error" :class="{ 'is-stale': stale }" :aria-busy="stale || undefined">
           <!-- A clickable row is reachable by Tab and activates on Enter AND on
                Space. Space is not decoration: it is what every button-like
                control in a browser answers to, and a row that ignores it does
@@ -367,6 +370,12 @@ async function exportCsv() {
 </template>
 
 <style scoped>
+/* Delayed, so an answer that comes at once does not flicker. */
+tbody.is-stale {
+  opacity: 0.45;
+  transition: opacity 0.12s ease 0.15s;
+}
+
 .table-wrap {
   min-width: 0;
 }

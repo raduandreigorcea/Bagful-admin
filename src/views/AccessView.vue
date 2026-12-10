@@ -15,7 +15,7 @@ import { appTarget } from '../lib/supabase'
 import type { Column } from '../lib/uiTypes'
 import { formatDateTime, formatRelative, shortUserId } from '../lib/format'
 
-// Who can use this dashboard, and the only two writes it can make.
+// Who can use this dashboard.
 //
 // Both go through admin_grant / admin_revoke, both check admin_guard() first,
 // and both leave a row in security_events. The database refuses to let anyone
@@ -26,7 +26,7 @@ const { user } = useUser()
 
 const target = appTarget
 
-const admins = useQuery((signal) => fetchAdmins(signal))
+const admins = useQuery((signal) => fetchAdmins(signal), { key: () => ['admins'] })
 
 const newUserId = ref('')
 const newNote = ref('')
@@ -212,7 +212,7 @@ async function confirmRevoke() {
       tone="danger"
       :busy="revokeBusy"
       :error="revokeError"
-      @cancel="revoking = null"
+      @cancel="revoking = null; revokeError = ''"
       @confirm="confirmRevoke"
     />
   </div>

@@ -8,11 +8,21 @@ import { computed, ref, shallowRef, watch, onScopeDispose, type Ref, type WatchS
 // data" while the first request is still in flight. This owns all four so no
 // view has to.
 //
-// Deliberately not a cache. Nothing here is shared between routes and nothing is
-// revalidated in the background: an admin dashboard should show what the
-// database said when you asked, and a stale-while-revalidate layer would mean
-// the number on screen has no single answer to "as of when". Refresh is a
-// button, and it says when it last ran.
+// A query with a `key` remembers its last answer for as long as the tab is open.
+// Going back to a page shows it at once and asks again behind it, because a page
+// that empties itself on every visit is what makes the dashboard feel slow. The
+// remembered answer keeps its own time, so "as of when" is still true.
+
+const remembered = new Map<string, { data: unknown; at: number }>()
+const REMEMBER = 100
+
+/** On signing out and on switching project: neither may see the other's answers. */
+export function clearQueryCache(): void {
+  remembered.clear()
+}
+
+/** How many queries are waiting for an answer, for the bar at the top. */
+export const pendingQueries = ref(0)
 
 export type QueryState = 'idle' | 'loading' | 'success' | 'error'
 
@@ -24,12 +34,16 @@ export interface QueryResult<T> {
   loading: Ref<boolean>
   /** True while any request is in flight, including a refetch. */
   fetching: Ref<boolean>
+  /** The data on screen answers an earlier question: another page, filter or range. */
+  stale: Ref<boolean>
   /** When the last successful result arrived. */
   fetchedAt: Ref<number | null>
   refetch: () => Promise<void>
 }
 
 export interface QueryOptions {
+  /** Everything the answer depends on, led by a name. Without it nothing is remembered. */
+  key?: () => unknown[]
   /** Re-run whenever any of these change. */
   watch?: WatchSource[]
   /** Skip the initial fetch; call refetch() by hand. */
@@ -64,6 +78,15 @@ export function useQuery<T>(
   const loading = ref(false)
   const fetching = ref(false)
   const fetchedAt = ref<number | null>(null)
+  const stale = ref(false)
+  // Which key the data on screen belongs to.
+  let shown: string | null = null
+
+  function setFetching(next: boolean): void {
+    if (fetching.value === next) return
+    fetching.value = next
+    pendingQueries.value += next ? 1 : -1
+  }
 
   // Monotonic, so a slow first request cannot overwrite a fast second one. The
   // AbortController handles the network side; this handles the case where the
@@ -83,8 +106,9 @@ export function useQuery<T>(
       requestId += 1
       controller?.abort()
       controller = null
-      fetching.value = false
+      setFetching(false)
       loading.value = false
+      stale.value = false
       return
     }
 
@@ -93,8 +117,18 @@ export function useQuery<T>(
     controller = new AbortController()
     const signal = controller.signal
 
-    fetching.value = true
-    if (data.value === null) loading.value = true
+    const key = options.key ? JSON.stringify(options.key()) : null
+    const known = key !== null && key !== shown ? remembered.get(key) : undefined
+    if (known) {
+      data.value = known.data as T
+      fetchedAt.value = known.at
+      error.value = null
+      shown = key
+    }
+    stale.value = data.value !== null && key !== shown
+
+    setFetching(true)
+    loading.value = data.value === null
     state.value = 'loading'
 
     try {
@@ -104,6 +138,12 @@ export function useQuery<T>(
       error.value = null
       state.value = 'success'
       fetchedAt.value = Date.now()
+      shown = key
+      if (key !== null) {
+        remembered.delete(key)
+        remembered.set(key, { data: result, at: fetchedAt.value })
+        if (remembered.size > REMEMBER) remembered.delete(remembered.keys().next().value!)
+      }
     } catch (caught) {
       if (id !== requestId || signal.aborted) return
       // An aborted fetch is not a failure, it is a superseded request. Reporting
@@ -114,8 +154,9 @@ export function useQuery<T>(
       state.value = 'error'
     } finally {
       if (id === requestId) {
-        fetching.value = false
+        setFetching(false)
         loading.value = false
+        stale.value = false
       }
     }
   }
@@ -128,9 +169,12 @@ export function useQuery<T>(
 
   if (!options.manual) void run()
 
-  onScopeDispose(() => controller?.abort())
+  onScopeDispose(() => {
+    controller?.abort()
+    setFetching(false)
+  })
 
-  return { data, error, state, loading, fetching, fetchedAt, refetch: run }
+  return { data, error, state, loading, fetching, stale, fetchedAt, refetch: run }
 }
 
 /**
@@ -142,19 +186,9 @@ export function useQuery<T>(
  *
  * 42501 is what admin_guard() raises and what PostgREST returns as 403.
  *
- * PGRST205 (and 42P01 underneath it) is the newer one, and it is here because
- * of what it now means on the catalog project. That database was reset to bare
- * `catalog_admins`, and the repo that owned its schema -- the importer, which
- * carried supabase-catalog/ and the worker that claimed queued runs -- was
- * deleted. So every catalog-backed panel asks for a table that no longer
- * exists, and the raw PostgREST string ("Could not find the table
- * 'public.catalog_run_requests' in the schema cache") reads like a broken
- * dashboard rather than an absent pipeline. It is not broken; there is nothing
- * on the other end yet.
- *
- * This stays useful when the pipeline is rebuilt: the same panels come back on
- * their own the moment the new repo pushes its migrations, and until then they
- * say the true thing.
+ * PGRST205 (and 42P01 underneath it) means the table is not there, which in
+ * practice is a migration that has not reached this project yet. The raw
+ * PostgREST string reads like a broken dashboard rather than a missing push.
  */
 export function describeError(error: Error | null): { title: string; detail: string; forbidden: boolean } {
   if (!error) return { title: 'Something went wrong', detail: '', forbidden: false }
@@ -163,10 +197,13 @@ export function describeError(error: Error | null): { title: string; detail: str
   const forbidden = raw.code === '42501' || /not an admin|insufficient_privilege/i.test(error.message)
 
   if (forbidden) {
+    // queryError() leads with the function's name. The catalog is its own project
+    // with its own list of admins, so pointing at the app's sends someone to the wrong one.
+    const table = /^catalog_/.test(error.message) ? 'catalog_admins in the catalog project' : 'public.admin_users'
     return {
       title: 'Not authorised',
       detail:
-        'This account is not in public.admin_users, so the database refused the request. ' +
+        `This account is not in ${table}, so the database refused the request. ` +
         'Ask an existing admin to grant access, or seed the first row with the service role.',
       forbidden: true,
     }
@@ -179,10 +216,8 @@ export function describeError(error: Error | null): { title: string; detail: str
     return {
       title: 'Not in the database yet',
       detail:
-        'This panel reads a table the catalog project does not have. The catalog schema and ' +
-        'the pipeline that wrote it were removed, and nothing has replaced them yet, so there ' +
-        'is nothing here to show. The panel starts working again on its own once the schema ' +
-        `is created. (${error.message})`,
+        'This panel reads a table the database does not have, most likely because a migration ' +
+        `has not been applied to it yet. (${error.message})`,
       forbidden: false,
     }
   }

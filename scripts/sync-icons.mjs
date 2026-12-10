@@ -61,15 +61,12 @@ const ICONS = [
   'moon',             // theme: dark
   'sun-moon',         // theme: follow the system
   'chevron-down',     // the project switcher's caret
-  'log-out',
 
   // tables and controls
   'arrow-up',         // sort ascending, and a positive delta
   'arrow-down',       // sort descending, and a negative delta
   'chevrons-up-down', // sortable but not sorted
   'minus',            // a flat delta
-  'chevron-left',
-  'chevron-right',
   'rotate-cw',        // refresh
   'copy',
   'check',
@@ -77,15 +74,11 @@ const ICONS = [
   'trash-2',          // the delete action on a list, and withdrawn ones
   'square-pen',       // the edit action, once a row's buttons lose their labels
   'ban',              // Bans
-  'circle',           // an unmet quality band
-  'ellipsis',
   'list-filter',      // the catalog's filter drawer
   'external-link',    // a link to a service's own dashboard
 
   // status
   'triangle-alert',
-  'shield',
-  'database',
 ]
 
 const check = process.argv.includes('--check')

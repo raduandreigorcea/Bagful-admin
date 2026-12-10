@@ -68,10 +68,20 @@ export default defineConfig({
     // src/ -- which is the point: a test that does not typecheck is not
     // testing the contract it claims to.
     include: ['test/**/*.test.ts'],
+    setupFiles: ['test/setup.ts'],
     // The dashboard pins one locale and one timezone in src/lib/format.ts on
     // purpose (see the comment there). Pinning TZ here means a date assertion
     // means the same thing on this machine and on a CI runner in another
     // offset, rather than passing in one place and failing in the other.
-    env: { TZ: 'UTC' },
+    //
+    // The project URLs are blanked so a test that forgets a mock fails on
+    // "not configured" instead of calling the real project named in .env. CI has
+    // no .env, so this is also how it already runs there.
+    env: {
+      TZ: 'UTC',
+      VITE_DEV_SUPABASE_URL: '',
+      VITE_PROD_SUPABASE_URL: '',
+      VITE_CATALOG_SUPABASE_URL: '',
+    },
   },
 })

@@ -26,6 +26,7 @@ const { query, sort, dir, offset, limit, params, onSort } = useTableState({
 })
 
 const lists = useQuery((signal) => fetchLists(params.value, signal), {
+  key: () => ['lists', params.value],
   watch: [params],
 })
 
@@ -102,6 +103,7 @@ function dormant(lastActive: string): boolean {
         export-name="lists"
         :export-all="exportAll"
         :loading="lists.loading.value"
+        :stale="lists.stale.value"
         :error="error"
         clickable
         empty-title="No lists match"

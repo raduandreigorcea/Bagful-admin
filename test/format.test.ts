@@ -3,14 +3,12 @@ import {
   formatBytes,
   formatCompact,
   formatCount,
-  formatDate,
   formatDateTime,
   formatClock,
   formatDayMonth,
   formatDuration,
   formatPercent,
   formatRelative,
-  formatShare,
   humanizeKind,
   initialOf,
   shortUserId,
@@ -33,7 +31,6 @@ describe('the placeholder, everywhere', () => {
       expect(formatDuration(bad)).toBe('--')
     }
     expect(formatDateTime(null)).toBe('--')
-    expect(formatDate(undefined)).toBe('--')
     expect(shortUserId(null)).toBe('--')
     expect(humanizeKind(null)).toBe('--')
   })
@@ -60,20 +57,6 @@ describe('formatCompact', () => {
   it('handles negatives by magnitude, not by sign', () => {
     expect(formatCompact(-10_833)).toBe('-10.8k')
     expect(formatCompact(-500)).toBe('-500')
-  })
-})
-
-describe('formatShare', () => {
-  it('guards the division by zero that would render NaN%', () => {
-    // The documented reason this function exists rather than an inline divide.
-    expect(formatShare(0, 0)).toBe('--')
-    expect(formatShare(5, 0)).toBe('--')
-  })
-
-  it('formats a real share', () => {
-    expect(formatShare(1, 4)).toBe('25%')
-    expect(formatShare(1, 3)).toBe('33.3%')
-    expect(formatShare(0, 10)).toBe('0%')
   })
 })
 

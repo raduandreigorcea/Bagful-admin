@@ -90,6 +90,9 @@ watch(
   { immediate: true },
 )
 
+// catalog_admin_update_product has no way to say "no size": a null is "leave it".
+const sizeKept = computed(() => props.product?.quantity != null && !String(quantity.value).trim())
+
 const submittable = computed(() => name.value.trim().length > 0 && !props.busy)
 
 function submit() {
@@ -104,7 +107,8 @@ function submit() {
   // create RPC reads an empty barcode as no barcode.
   emit('submit', {
     name: name.value.trim(),
-    brand: brand.value.trim() || null,
+    // On an edit '' clears and null leaves the column alone (updateCatalogProduct).
+    brand: editing.value ? brand.value.trim() : brand.value.trim() || null,
     category: editing.value ? category.value.trim() : category.value.trim() || null,
     barcode: editing.value ? barcode.value.trim() : barcode.value.trim() || null,
     quantity: String(quantity.value).trim() ? Number(quantity.value) : null,
@@ -186,6 +190,10 @@ useModal({
             </label>
           </div>
 
+          <p v-if="sizeKept" class="cf__hint" role="status">
+            A size can be changed but not removed: saving keeps {{ props.product?.quantity }}.
+          </p>
+
           <label class="cf__field">
             <span class="cf__label">Barcode</span>
             <!-- The browser refuses a short code at submit, next to the field, rather
@@ -202,7 +210,8 @@ useModal({
             />
             <span class="cf__hint">
               8 to 14 digits, and a scan resolves through this and nothing else. A code another
-              product already claims is refused; emptying it makes this one unscannable.
+              product already claims is refused. Emptying it removes a code added here; one a shop
+              supplied stays.
             </span>
           </label>
 

@@ -373,6 +373,7 @@ describe('useQueryGroup', () => {
       state: ref('success' as const),
       loading: ref(false),
       fetching: ref(fetching),
+      stale: ref(false),
       fetchedAt: ref(fetchedAt),
       refetch,
     }

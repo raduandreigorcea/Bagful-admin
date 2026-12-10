@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import PageHeader from '../components/PageHeader.vue'
 import PanelCard from '../components/PanelCard.vue'
 import DataTable from '../components/DataTable.vue'
@@ -17,6 +17,7 @@ import {
   type DuplicateGroup,
   type MergeRecord,
 } from '../lib/data/duplicates'
+import { stepBackFromEmptyPage } from '../lib/useTableState'
 import type { Column } from '../lib/uiTypes'
 import { formatDateTime, formatRelative } from '../lib/format'
 
@@ -50,11 +51,11 @@ const mergedOffset = ref(0)
 
 const candidates = useQuery(
   (signal) => fetchNearDuplicates({ limit: LIMIT, offset: candidatesOffset.value }, signal),
-  { watch: [candidatesOffset], enabled: () => onCandidates.value },
+  { key: () => ['near-duplicates', candidatesOffset.value], watch: [candidatesOffset], enabled: () => onCandidates.value },
 )
 const merges = useQuery(
   (signal) => fetchMerges({ limit: LIMIT, offset: mergedOffset.value }, signal),
-  { watch: [mergedOffset], enabled: () => !onCandidates.value },
+  { key: () => ['merges', mergedOffset.value], watch: [mergedOffset], enabled: () => !onCandidates.value },
 )
 const page = useQueryGroup([candidates, merges])
 
@@ -86,16 +87,9 @@ async function decide(group: DuplicateGroup, action: () => Promise<void>) {
   }
 }
 
-// Deciding the last pair on a later page leaves that page empty, and an empty
-// page says "Nothing left to decide" while earlier pages still hold pairs.
-watch(
-  () => candidates.data.value,
-  (page) => {
-    if (page && page.rows.length === 0 && candidatesOffset.value > 0) {
-      candidatesOffset.value = Math.max(0, candidatesOffset.value - LIMIT)
-    }
-  },
-)
+// Deciding the last pair on a later page, or undoing the last merge on one.
+stepBackFromEmptyPage(() => candidates.data.value, candidatesOffset, LIMIT)
+stepBackFromEmptyPage(() => merges.data.value, mergedOffset, LIMIT)
 
 function same(group: DuplicateGroup) {
   const keep = keepOf(group)
@@ -281,7 +275,7 @@ const SOURCE: Record<MergeRecord['source'], string> = {
       confirm-label="Undo merge"
       :busy="undoBusy"
       :error="undoError"
-      @cancel="undoing = null"
+      @cancel="undoing = null; undoError = ''"
       @confirm="confirmUndo"
     />
   </div>

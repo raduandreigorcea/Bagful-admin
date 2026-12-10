@@ -28,6 +28,7 @@ const route = useRoute()
 const listId = computed(() => String(route.params.listId ?? ''))
 
 const detail = useQuery((signal) => fetchListDetail(listId.value, signal), {
+  key: () => ['list', listId.value],
   watch: [listId],
 })
 
@@ -414,7 +415,7 @@ const openCheckout = ref<ListDetail['recent_checkouts'][number] | null>(null)
       :busy="working"
       :error="actionError"
       @confirm="confirmReversal"
-      @cancel="confirming = false"
+      @cancel="confirming = false; actionError = ''"
     />
   </div>
 </template>

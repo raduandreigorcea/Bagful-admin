@@ -60,6 +60,20 @@ export interface TableState<Sort extends string> {
   firstPage: () => void
 }
 
+/**
+ * Removing the last row of a later page leaves it empty, and the total rides on
+ * the rows, so the table then says there is nothing at all. Steps back a page.
+ */
+export function stepBackFromEmptyPage(
+  page: () => { rows: unknown[] } | null,
+  offset: Ref<number>,
+  limit: number,
+): void {
+  watch(page, (next) => {
+    if (next && next.rows.length === 0 && offset.value > 0) offset.value = Math.max(0, offset.value - limit)
+  })
+}
+
 export function useTableState<Sort extends string>(
   options: TableStateOptions<Sort>,
 ): TableState<Sort> {

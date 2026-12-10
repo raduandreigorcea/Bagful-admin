@@ -70,10 +70,12 @@ const eventKind = ref<string | null>(null)
 const eventOffset = ref(0)
 
 const LIMIT = 25
+// Page three of a week is nothing at all in a day.
+watch(range, () => (eventOffset.value = 0))
 
-const probes = useQuery((signal) => probeProjects(signal))
-const health = useQuery((signal) => fetchHealth(signal))
-const digest = useQuery((signal) => fetchEventDigest(range.value, signal), { watch: [range] })
+const probes = useQuery((signal) => probeProjects(signal), { key: () => ['probes'] })
+const health = useQuery((signal) => fetchHealth(signal), { key: () => ['health'] })
+const digest = useQuery((signal) => fetchEventDigest(range.value, signal), { key: () => ['event-digest', range.value], watch: [range] })
 const events = useQuery(
   (signal) =>
     fetchSecurityEvents(
@@ -89,16 +91,16 @@ const events = useQuery(
       },
       signal,
     ),
-  { watch: [range, eventKind, eventOffset] },
+  { key: () => ['security-events', range.value, eventKind.value, eventOffset.value], watch: [range, eventKind, eventOffset] },
 )
-const limits = useQuery((signal) => fetchRateLimits(signal))
+const limits = useQuery((signal) => fetchRateLimits(signal), { key: () => ['rate-limits'] })
 
 // Everything outside the two databases that must be working: the live site,
 // the services, the pipelines. Each check reports its own failure as a line, so
 // none of these queries is expected to throw; if one does, its lines say so.
-const site = useQuery((signal) => checkSite(signal))
-const services = useQuery((signal) => checkServices(signal))
-const pipelines = useQuery((signal) => checkPipelines(signal))
+const site = useQuery((signal) => checkSite(signal), { key: () => ['check-site'] })
+const services = useQuery((signal) => checkServices(signal), { key: () => ['check-services'] })
+const pipelines = useQuery((signal) => checkPipelines(signal), { key: () => ['check-pipelines'] })
 
 /** Fetching again over data already on screen: a spinner in the panel head,
  *  where a first load gets a skeleton in the body instead. */
@@ -112,7 +114,7 @@ function refreshing(query: { fetching: Ref<boolean>; loading: Ref<boolean> }): b
 // growing. There is no error anywhere -- the run is green and the number is
 // smaller. So a shop that went backwards is named like one that failed.
 const catalogOn = catalogConfigured()
-const scrapes = useQuery((signal) => fetchCatalogStats(signal), { enabled: () => catalogConfigured() })
+const scrapes = useQuery((signal) => fetchCatalogStats(signal), { key: () => ['catalog-stats'], enabled: () => catalogConfigured() })
 
 /**
  * A sentence in the banner, and where its detail is -- as close to the thing as
@@ -209,6 +211,7 @@ const SERVICE_LINES: [string, string][] = [
   ['service-sentry', 'Sentry'],
   ['service-onesignal', 'OneSignal'],
   ['service-clerk', 'Clerk'],
+  ['service-posthog', 'PostHog'],
 ]
 
 const checks = computed<Check[]>(() => {
@@ -708,6 +711,7 @@ const allClear = computed(() =>
         :rows="eventRows"
         row-key="id"
         :loading="events.loading.value"
+        :stale="events.stale.value"
         :error="events.error.value ? describeError(events.error.value).detail : ''"
         empty-title="Nothing logged"
         empty-message="No admin action or security event was recorded in this window."

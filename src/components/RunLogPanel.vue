@@ -87,9 +87,12 @@ function stopLive() {
   timer = null
 }
 
+// Left before the first read came back: going live then would start a timer and a
+// socket that nothing is left to stop.
+let gone = false
 onMounted(async () => {
   await load()
-  if (props.live) goLive()
+  if (props.live && !gone) goLive()
 })
 
 // The run closed while the page was open: one last read for the closing lines,
@@ -105,7 +108,10 @@ watch(
     }
   },
 )
-onBeforeUnmount(stopLive)
+onBeforeUnmount(() => {
+  gone = true
+  stopLive()
+})
 
 // Stop following once the reader scrolls up to read something; follow again
 // when they come back to the bottom.

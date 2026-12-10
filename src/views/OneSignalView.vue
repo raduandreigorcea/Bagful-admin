@@ -32,7 +32,7 @@ import {
 import type { Column, Series } from '../lib/uiTypes'
 import { bucketLabel } from '../lib/timeRange'
 import { fetchUsers } from '../lib/data/users'
-import { formatCompact, formatCount, formatDateTime, formatRelative } from '../lib/format'
+import { formatCompact, formatCount, formatDateTime, formatRelative, fold } from '../lib/format'
 
 // OneSignal: the push notifications this project sent, and whether they arrived.
 //
@@ -40,11 +40,10 @@ import { formatCompact, formatCount, formatDateTime, formatRelative } from '../l
 // nothing to a table, and its failures only reach the edge function's logs, so
 // Health can say nothing about push. OneSignal keeps the count per notification.
 //
-// Follows the project switcher. bagful-dev has no push on purpose (its webhook
-// is unset and it holds no OneSignal secrets), so there this page says it is
-// not connected, which is the true answer.
+// Follows the project switcher: each project has its own OneSignal app, and one
+// with no OneSignal secrets says it is not connected, which is the true answer.
 
-const notifications = useQuery((signal) => fetchPushNotifications(signal))
+const notifications = useQuery((signal) => fetchPushNotifications(signal), { key: () => ['push-notifications'] })
 
 const problem = computed(() => serviceProblem(notifications.error.value))
 const loadError = computed(() => {
@@ -166,9 +165,6 @@ onUnmounted(() => {
   clearTimeout(timer)
   controller.abort()
 })
-
-/** Lower case, without diacritics: "paine" finds "Pâine". */
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 interface Person {
   name: string
@@ -293,7 +289,8 @@ function resolve(ids: (string | undefined)[]) {
     )
   }
 }
-watch(rows, (shown) => resolve(shown.flatMap((row) => [row.from, ...recipients(row).slice(0, FACES)])))
+// Immediate: a page opened again has its rows before this line is reached.
+watch(rows, (shown) => resolve(shown.flatMap((row) => [row.from, ...recipients(row).slice(0, FACES)])), { immediate: true })
 const who = (id: string) => people.value.get(id) ?? known.value.get(id)
 
 /** The recipients, whoever was searched for first. */

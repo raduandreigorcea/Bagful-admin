@@ -17,7 +17,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { useQuery, describeError } from '../lib/useQuery'
 import { crumbOf, useLeafCrumb } from '../lib/breadcrumb'
 import { fetchUserDetail } from '../lib/data/users'
-import { banEverywhere, banState, liftEverywhere } from '../lib/banAccount'
+import { banEverywhere, banState, liftEverywhere, sharedClerkWarning } from '../lib/banAccount'
 import ClerkAccountActions from '../components/ClerkAccountActions.vue'
 import MethodBadges from '../components/MethodBadges.vue'
 import { deleteClerkUser, fetchClerkUser, serviceProblem } from '../lib/data/services'
@@ -28,13 +28,13 @@ const router = useRouter()
 
 const userId = computed(() => String(route.params.userId ?? ''))
 
-const detail = useQuery((signal) => fetchUserDetail(userId.value, signal), { watch: [userId] })
+const detail = useQuery((signal) => fetchUserDetail(userId.value, signal), { key: () => ['user', userId.value], watch: [userId] })
 
 // What Clerk holds for the account: how they sign in and when they last did.
 // A separate query so a Clerk that is slow, unset or down costs this panel and
 // nothing else on the page. "Last active" above is the last WRITE; this is the
 // last sign-in, which is the answer to "do they still use it".
-const clerk = useQuery((signal) => fetchClerkUser(userId.value, signal), { watch: [userId] })
+const clerk = useQuery((signal) => fetchClerkUser(userId.value, signal), { key: () => ['clerk-user', userId.value], watch: [userId] })
 const clerkUser = computed(() => clerk.data.value)
 const clerkProblem = computed(() => serviceProblem(clerk.error.value))
 
@@ -69,15 +69,36 @@ async function confirmBan() {
     // One ban, both doors: Bagful and Clerk (lib/banAccount).
     if (anyBanned.value) await liftEverywhere(userId.value, new AbortController().signal)
     else await banEverywhere(userId.value, banReason.value, new AbortController().signal)
-    confirmingBan.value = false
-    banReason.value = ''
-    await detail.refetch()
+    closeBan()
   } catch (caught) {
     banError.value = caught instanceof Error ? caught.message : String(caught)
   } finally {
+    // Both records, and on a failure too: a ban is two doors, and after a
+    // half-done one the page has to say which of them moved.
+    await Promise.all([detail.refetch(), clerk.refetch()])
     banBusy.value = false
   }
 }
+
+function closeBan() {
+  confirmingBan.value = false
+  banReason.value = ''
+  banError.value = ''
+}
+
+const banMessage = computed(() =>
+  anyBanned.value
+    ? 'Lifted in Bagful and in Clerk. Their memberships were never removed, so they return to the lists they were already in.' +
+      sharedClerkWarning('this lets them sign in there again.')
+    : 'Refused by Bagful and by Clerk. Nothing is deleted and their memberships are left alone, so lifting this puts them straight back.' +
+      sharedClerkWarning('they will not be able to sign in there either.'),
+)
+
+const deleteMessage = computed(
+  () =>
+    'Deletes the account in Clerk and removes everything of theirs in Bagful: the lists they own (with every item and every member), their memberships and their profile. Lists they are only a member of stay. This cannot be undone.' +
+    sharedClerkWarning('their real account is deleted, and their production data is left behind with no owner able to sign in.'),
+)
 
 // Delete account: the Clerk user and everything of theirs in Bagful, in one request.
 const confirmingDelete = ref(false)
@@ -374,7 +395,7 @@ const membershipNote = computed(() => {
             <dl v-else class="signin u-facts">
               <div>
                 <dt>Email</dt>
-                <dd>{{ clerkUser.email ?? 'None' }}</dd>
+                <dd>{{ clerkUser.email ?? (clerkUser.emailHidden ? 'Owners only' : 'None') }}</dd>
               </div>
               <div>
                 <dt>Signs in with</dt>
@@ -413,15 +434,13 @@ const membershipNote = computed(() => {
       :title="anyBanned
         ? `Lift the ban on ${profile?.display_name ?? 'this account'}?`
         : `Ban ${profile?.display_name ?? 'this account'}?`"
-      :message="anyBanned
-        ? 'Lifted in Bagful and in Clerk. Their memberships were never removed, so they return to the lists they were already in.'
-        : 'Refused by Bagful and by Clerk. Nothing is deleted and their memberships are left alone, so lifting this puts them straight back.'"
+      :message="banMessage"
       :confirm-label="anyBanned ? 'Lift ban' : 'Ban'"
-      tone="danger"
+      :tone="anyBanned ? 'primary' : 'danger'"
       :busy="banBusy"
       :error="banError"
       @confirm="confirmBan"
-      @cancel="confirmingBan = false"
+      @cancel="closeBan"
     >
       <!-- The reason is the whole audit value of a suspension: without it the
            security_events row records that something happened and not why. -->
@@ -430,20 +449,24 @@ const membershipNote = computed(() => {
         v-model="banReason"
         class="reason"
         type="text"
+        maxlength="300"
         placeholder="Why? This goes into the audit trail."
+        aria-label="Reason"
+        :disabled="banBusy"
+        @keydown.enter.prevent="confirmBan"
       />
     </ConfirmDialog>
 
     <ConfirmDialog
       :open="confirmingDelete"
       :title="`Delete ${profile?.display_name ?? 'this account'}?`"
-      message="Deletes the account in Clerk and removes everything of theirs in Bagful: the lists they own (with every item and every member), their memberships and their profile. Lists they are only a member of stay. This cannot be undone."
+      :message="deleteMessage"
       confirm-label="Delete account"
       tone="danger"
       :busy="deleteBusy"
       :error="deleteError"
       @confirm="confirmDelete"
-      @cancel="confirmingDelete = false"
+      @cancel="confirmingDelete = false; deleteError = ''"
     />
   </div>
 </template>

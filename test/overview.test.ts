@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deltaOf, searchVolume } from '../src/lib/data/overview'
+import { deltaOf } from '../src/lib/data/overview'
 
 // deltaOf carries the one piece of arithmetic on the Overview that a reader
 // cannot check by eye, and the one judgement call that matters: what to show
@@ -56,13 +56,3 @@ describe('deltaOf', () => {
   })
 })
 
-describe('searchVolume', () => {
-  it('is unavailable, and says why and what would fix it', () => {
-    // Not a null and not a zero. See data/types.ts for why this is a type.
-    const metric = searchVolume('7d')
-    expect(metric.available).toBe(false)
-    if (metric.available) throw new Error('unreachable')
-    expect(metric.reason).toMatch(/not recorded/i)
-    expect(metric.wouldRequire).toMatch(/search_events/)
-  })
-})

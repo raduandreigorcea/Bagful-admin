@@ -1,5 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import { getAppSupabase } from '../supabase'
+import { activeProject, getAppSupabase } from '../supabase'
 
 // Sentry, OneSignal, Clerk and PostHog, read through Bagful's admin-services
 // edge function.
@@ -88,6 +88,8 @@ export interface ClerkUser {
   twoFactor: boolean
   banned: boolean
   locked: boolean
+  /** The address exists but only an owner (CLERK_ACTION_ADMINS) is sent it. */
+  emailHidden?: boolean
 }
 
 /** Counts only, per day; see posthogActivityQuery for why nothing else comes back. */
@@ -102,9 +104,6 @@ export interface PostHogActivity {
 export interface ClerkSummary {
   total: number
   recent: ClerkUser[]
-  /** Both absent when Clerk refused the counts, or the function predates them. */
-  newWeek?: number
-  activeWeek?: number
 }
 
 // Where each service's own dashboard lives, for the "Open in" button on its page.
@@ -185,22 +184,35 @@ export function fetchSentryFeedback(signal: AbortSignal): Promise<SentryFeedback
 // The last answer for each person, kept in this browser. The answer takes a
 // second request after the list of users, so a page already seen shows what it
 // knew at once, even after a reload, and corrects it when the new answer lands.
-const STORE = 'bagful-admin-subscribers'
+//
+// Keyed by project AND person. The two projects share Clerk ids and have separate
+// OneSignal apps, so the id alone would show one project's answer under the other's
+// badge, and keep showing it where the other project has no OneSignal to correct it.
+const STORE = 'bagful-admin-subscribers-by-project'
 const lastSubscribers = new Map<string, PushSubscriber>()
+const subscriberKey = (userId: string) => `${activeProject.value}:${userId}`
 try {
-  for (const sub of JSON.parse(localStorage.getItem(STORE) ?? '[]') as PushSubscriber[]) lastSubscribers.set(sub.userId, sub)
+  for (const [key, sub] of JSON.parse(localStorage.getItem(STORE) ?? '[]') as [string, PushSubscriber][]) lastSubscribers.set(key, sub)
 } catch {
   // Storage blocked or garbled: start empty.
 }
 
+// The function refuses a whole request for one id that is not a Clerk id, and a
+// development database holds test accounts whose ids are made up. Left in, one of
+// them blanks the notification, version and telemetry columns for the page.
+const CLERK_ID = /^user_[A-Za-z0-9]{10,64}$/
+const clerkIds = (ids: string[]): string[] => ids.filter((id) => CLERK_ID.test(id))
+
 /** Whether each of these people (at most 50) recorded a session in the last 30 days, i.e. has Session replay on. */
-export function fetchReplayers(userIds: string[], signal: AbortSignal): Promise<{ userId: string; replay: boolean }[]> {
-  return ask({ service: 'posthog', view: 'replayers', userIds }, signal)
+export async function fetchReplayers(userIds: string[], signal: AbortSignal): Promise<{ userId: string; replay: boolean }[]> {
+  const ids = clerkIds(userIds)
+  return ids.length ? ask({ service: 'posthog', view: 'replayers', userIds: ids }, signal) : []
 }
 
 /** The app version each of these people (at most 50) last reported to PostHog; people it never heard from are left out. */
-export function fetchVersions(userIds: string[], signal: AbortSignal): Promise<{ userId: string; version: string }[]> {
-  return ask({ service: 'posthog', view: 'versions', userIds }, signal)
+export async function fetchVersions(userIds: string[], signal: AbortSignal): Promise<{ userId: string; version: string }[]> {
+  const ids = clerkIds(userIds)
+  return ids.length ? ask({ service: 'posthog', view: 'versions', userIds: ids }, signal) : []
 }
 
 /**
@@ -217,16 +229,21 @@ export async function fetchVersionSpread(signal: AbortSignal): Promise<{ version
 }
 
 export function cachedSubscriber(userId: string): PushSubscriber | undefined {
-  return lastSubscribers.get(userId)
+  return lastSubscribers.get(subscriberKey(userId))
 }
 
 /** Whether each of these people (at most 50) can be pushed to. One answer per id, in any order. */
 export async function fetchPushSubscribers(userIds: string[], signal: AbortSignal): Promise<PushSubscriber[]> {
-  const answers = await ask<PushSubscriber[]>({ service: 'onesignal', view: 'subscribers', userIds }, signal)
-  for (const answer of answers) lastSubscribers.set(answer.userId, answer)
+  // Taken before the await: a switch while it is in flight must not file the
+  // answer under the project it did not come from.
+  const project = activeProject.value
+  const ids = clerkIds(userIds)
+  if (ids.length === 0) return []
+  const answers = await ask<PushSubscriber[]>({ service: 'onesignal', view: 'subscribers', userIds: ids }, signal)
+  for (const answer of answers) lastSubscribers.set(`${project}:${answer.userId}`, answer)
   try {
     // ponytail: newest 200 people; a bigger roster just warms less of the cache.
-    localStorage.setItem(STORE, JSON.stringify([...lastSubscribers.values()].slice(-200)))
+    localStorage.setItem(STORE, JSON.stringify([...lastSubscribers].slice(-200)))
   } catch {
     // Full or blocked: the in-memory copy still works.
   }
@@ -424,8 +441,14 @@ export function searchClerkUsers(query: string, signal: AbortSignal): Promise<Cl
   return ask({ service: 'clerk', view: 'search', query }, signal)
 }
 
-/** Every banned Clerk account. Owners only, like search: it names accounts. */
-export function fetchClerkBanned(signal: AbortSignal): Promise<ClerkUser[]> {
+export interface ClerkBans {
+  users: ClerkUser[]
+  /** False when there are more accounts than were looked through. */
+  complete: boolean
+}
+
+/** Banned Clerk accounts among the newest ones. Owners only, like search: it names accounts. */
+export function fetchClerkBanned(signal: AbortSignal): Promise<ClerkBans> {
   return ask({ service: 'clerk', view: 'banned' }, signal)
 }
 

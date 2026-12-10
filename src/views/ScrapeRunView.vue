@@ -48,6 +48,7 @@ const runId = computed(() => String(route.params.runId ?? ''))
 const configured = catalogConfigured()
 
 const detail = useQuery((signal) => fetchScrapeRun(runId.value, signal), {
+  key: () => ['scrape-run', runId.value],
   watch: [runId],
   enabled: () => configured,
 })
@@ -58,7 +59,7 @@ const missing = computed(() => detail.state.value === 'success' && !run.value)
 
 const shopRuns = useQuery(
   (signal) => (run.value ? fetchShopRuns(run.value.retailer_id, signal) : Promise.resolve([])),
-  { watch: [() => run.value?.retailer_id], enabled: () => configured },
+  { key: () => ['shop-runs', run.value?.retailer_id], watch: [() => run.value?.retailer_id], enabled: () => configured },
 )
 
 useLeafCrumb(() => crumbOf(runId.value, run.value, (r) => r.id, (r) => `${r.shopName} ${r.country}`))
@@ -172,6 +173,7 @@ const kinds: Segment[] = [
   { value: 'gone', label: 'Marked gone' },
 ]
 const listings = useQuery((signal) => fetchRunListings(runId.value, kind.value, offset.value, signal), {
+  key: () => ['run-listings', runId.value, kind.value, offset.value],
   watch: [runId, kind, offset],
   enabled: () => configured && Boolean(run.value),
 })
@@ -301,6 +303,7 @@ const listingsError = computed(() => (listings.error.value ? describeError(listi
           :rows="listings.data.value?.rows ?? []"
           row-key="external_id"
           :loading="listings.loading.value"
+          :stale="listings.stale.value"
           :error="listingsError"
           empty-title="None"
         >

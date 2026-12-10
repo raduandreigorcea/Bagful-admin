@@ -175,3 +175,12 @@ describe('RunLogPanel', () => {
     expect(follow.attributes('aria-pressed')).toBe('false')
   })
 })
+
+describe('RunLogPanel left early', () => {
+  it('does not go live after it is gone', async () => {
+    const wrapper = mount(Panel, { props: { runId: 'run-1', live: true }, global: { stubs } })
+    wrapper.unmount() // before the first read answers
+    await flushPromises()
+    expect(state.onLine).toBeNull()
+  })
+})

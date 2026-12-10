@@ -37,14 +37,13 @@ const { query, sort, dir, offset, limit, params, onSort } = useTableState({
   sort: 'last_active',
 })
 
-const users = useQuery((signal) => fetchUsers(params.value, signal), { watch: [params] })
+const users = useQuery((signal) => fetchUsers(params.value, signal), { key: () => ['users', params.value], watch: [params] })
 
 // How many accounts Clerk holds, beside how many have a profile here: the gap is
 // people who signed in once and never made a list. A failure is not worth a
 // banner, the number just does not appear.
 const clerkTotal = useQuery((signal) =>
-  fetchClerkSummary(signal).then((summary) => summary.total, () => null),
-)
+  fetchClerkSummary(signal).then((summary) => summary.total, () => null), { key: () => ['clerk-total'] })
 
 const exportAll = () =>
   collectPages((offset, limit) =>
@@ -69,22 +68,28 @@ const rows = computed(() => users.data.value?.rows ?? [])
 
 // Notification state for the people on this page, one OneSignal answer each.
 // Asked after the page of users is known, and never allowed to hold it up or
-// break it: where OneSignal is not connected (bagful-dev has no push) or does
+// break it: where OneSignal is not connected or does
 // not answer, the cells simply stay empty.
 const pushState = useQuery((signal) => fetchPushSubscribers(rows.value.map((row) => row.user_id), signal), {
+  key: () => ['push-subscribers', rows.value.map((row) => row.user_id)],
   watch: [rows],
   enabled: () => rows.value.length > 0,
 })
 // Same idea for telemetry: asked after the page is known, and silent when PostHog is not connected.
 const replayState = useQuery((signal) => fetchReplayers(rows.value.map((row) => row.user_id), signal), {
+  key: () => ['replayers', rows.value.map((row) => row.user_id)],
   watch: [rows],
   enabled: () => rows.value.length > 0,
 })
 // And for the Version column where OneSignal has no device to read it from.
 const versionState = useQuery((signal) => fetchVersions(rows.value.map((row) => row.user_id), signal), {
+  key: () => ['versions', rows.value.map((row) => row.user_id)],
   watch: [rows],
   enabled: () => rows.value.length > 0,
 })
+// A placeholder only while there is nothing true to show for these rows: asking
+// again about the same people must not blank what is already known.
+const waiting = (query: { loading: { value: boolean }; stale: { value: boolean } }) => query.loading.value || query.stale.value
 const versionById = computed(() => new Map((versionState.data.value ?? []).map((v) => [v.userId, v.version])))
 const replayById = computed(() => new Map((replayState.data.value ?? []).map((r) => [r.userId, r.replay])))
 const pushById = computed(() => {
@@ -157,6 +162,7 @@ function dormant(lastActive: string): boolean {
         export-name="users"
         :export-all="exportAll"
         :loading="users.loading.value"
+        :stale="users.stale.value"
         :error="error"
         clickable
         empty-title="No accounts match"
@@ -196,24 +202,24 @@ function dormant(lastActive: string): boolean {
             :label="pillById.get(String(row.user_id))!.label"
             :title="pillById.get(String(row.user_id))!.title"
           />
-          <span v-else-if="pushState.fetching.value" class="u-skeleton users__bar" aria-busy="true" />
+          <span v-else-if="waiting(pushState)" class="u-skeleton users__bar" aria-busy="true" />
           <span v-else class="u-muted" :title="pushNote">–</span>
         </template>
 
         <template #cell-telemetry="{ row }">
           <StatusPill v-if="replayById.get(String(row.user_id))" tone="good" label="On" />
           <span v-else-if="replayById.has(String(row.user_id))" class="u-muted">Off</span>
-          <span v-else-if="replayState.fetching.value" class="u-skeleton users__bar users__bar--short" aria-busy="true" />
+          <span v-else-if="waiting(replayState)" class="u-skeleton users__bar users__bar--short" aria-busy="true" />
           <span v-else class="u-muted">–</span>
         </template>
 
         <template #cell-devices="{ row }">
-          <span v-if="pushState.fetching.value && !pushById.has(String(row.user_id))" class="u-skeleton users__bar users__bar--long" aria-busy="true" />
+          <span v-if="waiting(pushState) && !pushById.has(String(row.user_id))" class="u-skeleton users__bar users__bar--long" aria-busy="true" />
           <DeviceCell v-else :devices="pushById.get(String(row.user_id))?.devices ?? []" show="label" />
         </template>
 
         <template #cell-version="{ row }">
-          <span v-if="pushState.fetching.value && !pushById.has(String(row.user_id))" class="u-skeleton users__bar users__bar--short" aria-busy="true" />
+          <span v-if="waiting(pushState) && !pushById.has(String(row.user_id))" class="u-skeleton users__bar users__bar--short" aria-busy="true" />
           <DeviceCell v-else :devices="pushById.get(String(row.user_id))?.devices ?? []" show="version" :fallback="versionById.get(String(row.user_id))" />
         </template>
 

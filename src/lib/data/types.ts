@@ -1,44 +1,4 @@
-// Shared shapes for the data layer, and the one convention that matters most in
-// this codebase: how a metric says it does not exist yet.
-//
-// ─── WHY `Unavailable` IS A TYPE AND NOT A NULL ──────────────────────────────
-//
-// Two sections of this dashboard ask for numbers Bagful does not currently
-// record. Search Analytics wants query strings, zero-result rates and
-// autocomplete latency; nothing logs a search, because search_catalog() is a
-// pure read that returns rows and writes nothing. Product Pipeline wants records
-// processed, duplicates, rejects and errors per run; import_catalog_products()
-// computes exactly those and returns them to the CLI, which prints them to
-// out/load-plan.json on the operator's disk and forgets them.
-//
-// The tempting answers are both wrong. Inventing plausible numbers makes the
-// dashboard a liar. Returning null makes it indistinguishable from a genuine
-// zero, which is worse than either, because "no failed searches" and "we do not
-// know about searches" look identical and only one of them is good news.
-//
-// So a metric that cannot be answered says so in its type, carries the reason in
-// the payload, and renders as a specific empty state naming what would have to
-// change. When the recording is added, the provider swaps to `available: true`
-// and every consumer already handles it.
-
-export interface Unavailable {
-  available: false
-  /** One sentence: what is missing. Shown as the empty state's body. */
-  reason: string
-  /** What would have to be built. Shown as the empty state's footnote. */
-  wouldRequire: string
-}
-
-export interface Available<T> {
-  available: true
-  value: T
-}
-
-export type Metric<T> = Available<T> | Unavailable
-
-export function unavailable(reason: string, wouldRequire: string): Unavailable {
-  return { available: false, reason, wouldRequire }
-}
+// Shared shapes for the data layer.
 
 /** Every paginated list answers the same three questions. */
 export interface Page<T> {

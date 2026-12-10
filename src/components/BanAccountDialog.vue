@@ -6,7 +6,7 @@ import UserAvatar from './UserAvatar.vue'
 import FilterBar from './FilterBar.vue'
 import { useQuery } from '../lib/useQuery'
 import { fetchUsers } from '../lib/data/users'
-import { banEverywhere } from '../lib/banAccount'
+import { banEverywhere, sharedClerkWarning } from '../lib/banAccount'
 import type { AdminUserRow } from '../lib/data/types'
 
 // Bans an account, in Bagful and in Clerk at once. There is one kind of ban and it
@@ -75,8 +75,8 @@ async function run() {
     :open="open"
     title="Ban an account"
     :message="picked
-      ? `${name} will be refused in Bagful and in Clerk. Nothing is deleted, and lifting a ban puts them straight back.`
-      : 'Find the account by name, then choose where to ban it.'"
+      ? `${name} will be refused in Bagful and in Clerk. Nothing is deleted, and lifting a ban puts them straight back.${sharedClerkWarning('they will not be able to sign in there either.')}`
+      : 'Find the account by name.'"
     confirm-label="Ban"
     tone="danger"
     :busy="busy"
@@ -110,6 +110,7 @@ async function run() {
         v-model="reason"
         class="ban__reason"
         type="text"
+        maxlength="300"
         placeholder="Why? This goes into the audit trail."
         aria-label="Reason"
         :disabled="busy"
